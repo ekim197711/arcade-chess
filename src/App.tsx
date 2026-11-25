@@ -53,8 +53,8 @@ import { PromotionMenu, type PromotionPiece, type PromotionPosition } from "./Pr
 import { BoardAnnotations } from "./BoardAnnotations";
 import { GameReview } from "./GameReview";
 import { OnlinePlay } from "./OnlinePlay";
+const LearnOpenings = lazy(() => import("./LearnOpenings"));
 const GambitTraining = lazy(() => import("./GambitTraining"));
-const StarshipRescue = lazy(() => import("./StarshipRescue"));
 const ChessPinball = lazy(() => import("./ChessPinball"));
 import { ArenaHome } from "./ArenaHome";
 import { LaserDuel } from "./LaserDuel";
@@ -718,7 +718,7 @@ function resultFor(
 function readPageRoute() {
   const route = window.location.hash.slice(1);
   // Retired games and historic archive links return to the human-play home.
-  return /^(home|roster|battle|gambits|starship|pinball|history|settings|statistics|administration)$/.test(route) || /^(review|result)(\/[^/]+)?$/.test(route) || /^online(?:\/(?:review\/)?[\w-]+|\/new\/(?:3|5|10|15)(?:\/(?:standard|freestyle))?)?$/.test(route)
+  return /^(home|roster|battle|openings|gambits|pinball|history|settings|statistics|administration)$/.test(route) || /^(review|result)(\/[^/]+)?$/.test(route) || /^online(?:\/(?:review\/)?[\w-]+|\/new\/(?:3|5|10|15)(?:\/(?:standard|freestyle))?)?$/.test(route)
     ? route
     : "home";
 }
@@ -823,7 +823,7 @@ function App() {
       return true;
     }
   });
-  const [musicVolume, setMusicVolume] = useState(() => readVolume(MUSIC_VOLUME_KEY, 70));
+  const [musicVolume, setMusicVolume] = useState(() => readVolume(MUSIC_VOLUME_KEY, 45));
   const [pieceTheme, setPieceTheme] = useState<PieceStyle>(() =>
     readPieceTheme(),
   );
@@ -855,13 +855,13 @@ function App() {
   const [homeRefreshToken, setHomeRefreshToken] = useState(0);
   const [homeRefreshing, setHomeRefreshing] = useState(false);
   const homeRefreshBusy = useRef(false);
-  const { history, setHistory, forgetHistory, historyError, historyCloudError, refreshHistory, loadOlderHistory, historyHasMore, historyPending, historySyncing } = useMatchHistory(user?.id ?? (authReady ? null : undefined), !["home", "history", "starship", "pinball"].includes(screen));
+  const { history, setHistory, forgetHistory, historyError, historyCloudError, refreshHistory, loadOlderHistory, historyHasMore, historyPending, historySyncing } = useMatchHistory(user?.id ?? (authReady ? null : undefined), !["home", "history", "pinball"].includes(screen));
   const [savedMatch, setSavedMatch] = useState<SavedMatch | null>(readSavedMatch);
   const matchId = useRef<string>(savedMatch?.id ?? crypto.randomUUID());
   const matchStarted = useRef(savedMatch?.startedAt ?? history.find((item) => item.id === savedMatch?.id)?.startedAt ?? new Date().toISOString());
   const matchSaveFailed = useRef(false);
   const isReviewPage = screen === "review" || (screen === "online" && route.split("/")[1] === "review");
-  const activeMusicTrack: MusicTrack = (screen === "battle" || screen === "starship" || screen === "pinball") || (screen === "online" && !!route.split("/")[1] && !route.startsWith("online/review/")) ? "battle" : screen === "roster" ? "roster" : "home";
+  const activeMusicTrack: MusicTrack = (screen === "battle" || screen === "pinball") || (screen === "online" && !!route.split("/")[1] && !route.startsWith("online/review/")) ? "battle" : screen === "roster" ? "roster" : "home";
   const musicTrackRef = useRef(activeMusicTrack); musicTrackRef.current = activeMusicTrack;
   const jukeboxTitle = useSyncExternalStore(arcadeJukebox.subscribe, arcadeJukebox.getTitle);
   function setScreen(page: string) { window.location.hash = page; setRoute(page); }
@@ -1291,7 +1291,7 @@ function App() {
         data?.progress as Partial<Progress> | undefined,
       );
       let pending = readPendingResults(userId);
-      for (const event of (["home", "history", "starship", "pinball"].includes(screenRef.current) ? [] : pending.slice(0, 5))) {
+      for (const event of (["home", "history", "pinball"].includes(screenRef.current) ? [] : pending.slice(0, 5))) {
         const { data: updated, error: syncError } = await supabase.rpc(
           "record_game_result",
           {
@@ -1314,7 +1314,7 @@ function App() {
 
       const guest = readProgress();
       if (hasProgress(guest)) {
-        if ((["home", "history", "starship", "pinball"].includes(screenRef.current))) {
+        if ((["home", "history", "pinball"].includes(screenRef.current))) {
           syncedProgress = mergeProgress(syncedProgress, guest);
           setCloudSyncError(true);
         } else {
@@ -1416,7 +1416,7 @@ function App() {
       else latest = normalizeProgress(data?.progress);
     } catch { readFailed = true; }
 
-    for (const event of (["home", "history", "starship", "pinball"].includes(screenRef.current) ? pending.slice(0, 5) : pending)) {
+    for (const event of (["home", "history", "pinball"].includes(screenRef.current) ? pending.slice(0, 5) : pending)) {
       try {
         const { data, error } = await supabase.rpc("record_game_result", {
           p_event_id: event.id,
@@ -1518,7 +1518,7 @@ function App() {
   useEffect(() => {
     const reconnect = () => {
       const userId = activeUserId.current;
-      if (!["home", "history", "starship", "pinball"].includes(screenRef.current) && !document.hidden && userId &&
+      if (!["home", "history", "pinball"].includes(screenRef.current) && !document.hidden && userId &&
         (readPendingResults(userId).length || hasProgress(readProgress()))) void retryPendingProgress(userId);
     };
     window.addEventListener("online", reconnect);
@@ -2044,7 +2044,7 @@ function App() {
         const control = target.closest("button, a");
         if (
           !control ||
-          control.closest(".square, [data-square]") ||
+          control.closest(".square, [data-square], .pinball-touch") ||
           control.matches(":disabled, [aria-disabled='true']")
         )
           return;
@@ -2126,9 +2126,10 @@ function App() {
 
       <main id="top" className={screen === "home" ? "home-main" : isReviewPage ? "review-main" : screen === "online" ? "online-main" : undefined}>
         <ScreenFit key={screen}>
+        {screen === "openings" && <Suspense fallback={<p>Loading opening lessons…</p>}><LearnOpenings key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onClose={() => setScreen("home")} /></Suspense>}
         {screen === "gambits" && <Suspense fallback={<p>Opening the Gambit Academy…</p>}><GambitTraining key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onClose={() => setScreen("home")} /></Suspense>}
-        {screen === "pinball" && <Suspense fallback={<p role="status">Loading Chess Pinball…</p>}><ChessPinball key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} onClose={() => setScreen("home")} onScore={() => playBoardSound("capture", soundEnabled, soundTheme)} /></Suspense>}
-        {screen === "starship" && <Suspense fallback={<p role="status">Loading Starship Rescue…</p>}><StarshipRescue key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onClose={() => setScreen("home")} onRepair={() => playArcadeSound("win", soundEnabled)} /></Suspense>}
+        {screen === "pinball" && <Suspense fallback={<p role="status">Loading Chess Pinball…</p>}><ChessPinball key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} onClose={() => setScreen("home")} getAudioContext={getAudioContext} soundEnabled={soundEnabled} soundVolume={sfxVolume} /></Suspense>}
+
         {(screen === "statistics" || screen === "administration") && <Administration key={user?.id ?? "guest"} userId={user?.id} role={administrationRole} />}
         {screen === "online" && (user && supabase ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review"><h2>Play against human</h2><p>Sign in to find an opponent and save your online rating.</p><button onClick={() => setAuthOpen(true)}>Log in</button><button onClick={() => setScreen("home")}>Back to home</button></section>)}
         {screen === "settings" && (
@@ -2194,7 +2195,7 @@ function App() {
                 <label className="settings-range-label settings-volume-label" htmlFor="settings-music-volume"><span>MUSIC VOLUME</span><strong>{musicVolume}%</strong></label>
                 <input id="settings-music-volume" className="settings-range" type="range" min="0" max="100" step="1" value={musicVolume} aria-label="Music volume" onChange={(event) => setMusicVolume(Number(event.currentTarget.value))} />
                 <div className="jukebox-now-playing">
-                  <p>Grill-bar jukebox · 6 original instrumentals<br /><strong>{jukeboxTitle || "Turn music on to start the jukebox"}</strong></p>
+                  <p>Smooth sessions · 6 original instrumentals<br /><strong>{jukeboxTitle || "Turn music on to start the jukebox"}</strong></p>
                   <button type="button" disabled={!musicEnabled} onClick={() => arcadeJukebox.next(activeMusicTrack)}>Next song</button>
                   <small>Songs change automatically when they finish. Each area has its own pair of tracks.</small>
                 </div>

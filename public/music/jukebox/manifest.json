@@ -1,62 +1,62 @@
 [
   {
-    "id": "last-booth-blues",
-    "title": "Last Booth Blues",
-    "scene": "home",
-    "bpm": 78,
-    "duration": 113.27,
-    "src": "/music/jukebox/last-booth-blues.mp3",
-    "peak": 0.78,
-    "rms": 0.1315
-  },
-  {
-    "id": "neon-after-midnight",
-    "title": "Neon After Midnight",
+    "id": "blue-hour",
+    "title": "Blue Hour",
     "scene": "home",
     "bpm": 72,
-    "duration": 109.17,
-    "src": "/music/jukebox/neon-after-midnight.mp3",
-    "peak": 0.78,
-    "rms": 0.1126
+    "duration": 111.67,
+    "src": "/music/jukebox/blue-hour.mp3",
+    "peak": 0.48,
+    "rms": 0.0522
   },
   {
-    "id": "grease-stained-45",
-    "title": "Grease-stained 45",
+    "id": "velvet-evening",
+    "title": "Velvet Evening",
+    "scene": "home",
+    "bpm": 70,
+    "duration": 114.71,
+    "src": "/music/jukebox/velvet-evening.mp3",
+    "peak": 0.48,
+    "rms": 0.0507
+  },
+  {
+    "id": "slow-orbit",
+    "title": "Slow Orbit",
     "scene": "roster",
-    "bpm": 94,
-    "duration": 94.41,
-    "src": "/music/jukebox/grease-stained-45.mp3",
-    "peak": 0.78,
-    "rms": 0.1483
+    "bpm": 74,
+    "duration": 108.78,
+    "src": "/music/jukebox/slow-orbit.mp3",
+    "peak": 0.48,
+    "rms": 0.0546
   },
   {
-    "id": "chrome-and-coffee",
-    "title": "Chrome & Coffee",
+    "id": "quiet-tides",
+    "title": "Quiet Tides",
     "scene": "roster",
-    "bpm": 96,
-    "duration": 92.5,
-    "src": "/music/jukebox/chrome-and-coffee.mp3",
-    "peak": 0.78,
-    "rms": 0.1265
+    "bpm": 72,
+    "duration": 111.67,
+    "src": "/music/jukebox/quiet-tides.mp3",
+    "peak": 0.48,
+    "rms": 0.054
   },
   {
-    "id": "quarter-slot-shuffle",
-    "title": "Quarter Slot Shuffle",
+    "id": "night-drift",
+    "title": "Night Drift",
     "scene": "battle",
-    "bpm": 108,
-    "duration": 82.5,
-    "src": "/music/jukebox/quarter-slot-shuffle.mp3",
-    "peak": 0.78,
-    "rms": 0.148
+    "bpm": 78,
+    "duration": 103.46,
+    "src": "/music/jukebox/night-drift.mp3",
+    "peak": 0.48,
+    "rms": 0.0533
   },
   {
-    "id": "backroom-boogie",
-    "title": "Backroom Boogie",
+    "id": "soft-focus",
+    "title": "Soft Focus",
     "scene": "battle",
-    "bpm": 104,
-    "duration": 85.58,
-    "src": "/music/jukebox/backroom-boogie.mp3",
-    "peak": 0.78,
-    "rms": 0.1385
+    "bpm": 76,
+    "duration": 106.05,
+    "src": "/music/jukebox/soft-focus.mp3",
+    "peak": 0.48,
+    "rms": 0.0538
   }
 ]

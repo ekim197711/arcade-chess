@@ -1,18 +1,20 @@
-# The grill-bar jukebox
+﻿# Smooth sessions
 
-Six original, procedurally composed instrumentals for Arcade Gambit. No external recordings, samples, borrowed tunes or voice performances are used. The arrangements combine synthesized muted guitar, electric piano, organ, walking bass, brushed drums, shuffle rhythms, small-room reflections, gentle saturation and quiet record noise.
+Six original downtempo instrumentals composed and rendered locally for Arcade Gambit. The arrangements use warm electric piano, sustained extended chords, airy pads, soft bass and sparse brushed percussion. No vocals, external recordings, samples or borrowed melodies are used.
 
-| Area | Song | Tempo | Duration |
+| Area | Song | Tempo | Approximate length |
 | --- | --- | --- | --- |
-| Home, settings, history and Legendary matches | Last Booth Blues | 78 BPM | 1:53 |
-| Home, settings, history and Legendary matches | Neon After Midnight | 72 BPM | 1:49 |
-| Boss selection | Grease-stained 45 | 94 BPM | 1:34 |
-| Boss selection | Chrome & Coffee | 96 BPM | 1:32 |
-| Boss and online battles | Quarter Slot Shuffle | 108 BPM | 1:22 |
-| Boss and online battles | Backroom Boogie | 104 BPM | 1:26 |
+| Home, lessons, settings and history | Blue Hour | 72 BPM | 1:52 |
+| Home, lessons, settings and history | Velvet Evening | 70 BPM | 1:55 |
+| Boss selection | Slow Orbit | 74 BPM | 1:49 |
+| Boss selection | Quiet Tides | 72 BPM | 1:52 |
+| Games | Night Drift | 78 BPM | 1:43 |
+| Games | Soft Focus | 76 BPM | 1:46 |
 
-Each area starts at a random song and alternates between its pair on completion. Page interactions do not restart the music. Muting or hiding the page pauses playback; returning resumes it. Settings includes a Next song button and independent music volume. Browser autoplay restrictions are respected, and no soundtrack is downloaded before a user interaction with music enabled.
+Chords last two bars, melodic answers leave whole bars of space, and each arrangement has a quiet intro, a lighter middle section and a tapered ending. Gentle stereo reflections and a treble roll-off soften the sound. The masters peak at no more than 0.48, with no added record noise, metallic hats or hard snare attacks. The default music slider is 45%; existing saved volume preferences are respected.
 
-The source composition is `scripts/compose-jukebox.py`. To regenerate, install `numpy` and `lameenc` in your Python environment, then run `python scripts/compose-jukebox.py` from the project root. Fixed seeds make the arrangement reproducible. The renderer writes 128 kbps stereo MP3s plus duration, tempo and level measurements in `manifest.json`. Keep `src/jukeboxTracks.ts` aligned if adding or renaming songs. The previous soundtrack remains on disk but is no longer selected by the player.
+Each area alternates between two songs. Music continues across interactions, pauses when muted or hidden, and supports Next song and an independent volume slider. New asset names avoid cached playback of the previous soundtrack, whose files are retained but no longer selected.
 
-Verification: `node jukebox-music-check.mjs`, `node jukebox-music-ui-check.mjs`, and `npm run build`. The browser test checks decoding and actual playback of the rendered MP3s and advances the audio clock to verify automatic rotation.
+Regenerate using `python scripts/compose-jukebox.py` with Python 3, numpy and ffmpeg on PATH. Fixed seeds reproduce the arrangements. The script writes 128 kbps stereo MP3s and measured duration, tempo and audio levels to `manifest.json`.
+
+Checks: `node jukebox-music-check.mjs`, `node jukebox-music-ui-check.mjs` and the production build.

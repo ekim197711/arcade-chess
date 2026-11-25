@@ -28,6 +28,6 @@ try{
  const best=await page.evaluate(()=>JSON.parse(localStorage.getItem('arcade-pinball-v1:guest')));assert(best>0);
  await page.goto(url+'#pinball');await page.locator('canvas').waitFor();assert((await page.locator('.pinball-controls').textContent()).includes(best.toLocaleString()));
  await page.evaluate(()=>localStorage.setItem('arcade-chess-credit-count-v1','0'));
- for(const route of ['pinball','starship','astroid','gambits','online/new/5/standard']){await page.goto(url+'#'+route);await page.reload();await page.getByRole('region',{name:'Coin required'}).waitFor();assert.equal(await page.locator('canvas').count(),0);}
+ for(const route of ['pinball','astroid','gambits','online/new/5/standard']){await page.goto(url+'#'+route);await page.reload();await page.getByRole('region',{name:'Coin required'}).waitFor();assert.equal(await page.locator('canvas').count(),0);}
  assert.deepEqual(errors,[]);console.log('PASS all 14 home Play buttons require coins, direct-entry gates, leaderboard, independent Shift controls, launch/pause, saved high score and responsive layouts.');
 }finally{await browser?.close();await server.close();}

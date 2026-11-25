@@ -1,0 +1,252 @@
+[
+  {
+    "id": "flipper-up",
+    "duration": 0.22,
+    "prompt": "One dry pinball flipper actuation: a strong electromagnetic solenoid clack, a short mechanical arm snap, and a tiny spring resonance inside a wooden arcade cabinet. Close, crisp, tactile. Single action, no music, voices or ambience.",
+    "src": "/sounds/pinball/flipper-up-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-up.wav"
+    ],
+    "sha256": "be4dc52bafe7c2572a7e4c90b819b4c184395156f230718f86d0297c87679525",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0544
+  },
+  {
+    "id": "flipper-down",
+    "duration": 0.18,
+    "prompt": "One pinball flipper returning: a lighter mechanical clunk followed by a short spring settling sound. Softer than the upward stroke. Single action, no music, voices or ambience.",
+    "src": "/sounds/pinball/flipper-down-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav"
+    ],
+    "sha256": "249dc479f086382c860187954b7e9912eadafa3aea16ed91329cb65da06c0d54",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0667
+  },
+  {
+    "id": "flipper-hit",
+    "duration": 0.2,
+    "prompt": "One steel pinball striking a rubber-covered flipper at speed: a tight rubber thwack with a small metallic tick. Physical arcade foley, no cartoon whistle, music or voices.",
+    "src": "/sounds/pinball/flipper-hit-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "c0180255c70c3f1ba1cb54825b4accb9973a3d5a16ae4664dbe3062162cab5cc",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0515
+  },
+  {
+    "id": "wall",
+    "duration": 0.22,
+    "prompt": "One steel pinball bouncing off a wooden cabinet side cushion: a short warm knock with a tiny metallic click. Dry close-microphone arcade foley, no music, voices or background noise.",
+    "src": "/sounds/pinball/wall-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-hit.wav",
+      "art/pinball-sounds/ai/flipper-up.wav"
+    ],
+    "sha256": "041133dd7ff7f3fa36b6fa402d52a035d9dc3107b0c922e3ae57290a638cf673",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0856
+  },
+  {
+    "id": "rail",
+    "duration": 0.28,
+    "prompt": "One steel pinball hitting a stainless steel guide rail: a clean metallic tick and brief delicate ring with cabinet body resonance. Single impact, no music, voices or background noise.",
+    "src": "/sounds/pinball/rail-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "833075814c2b88602afff358a5e49278244df77bdda3734598e0153294c49847",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0423
+  },
+  {
+    "id": "ball-ball",
+    "duration": 0.2,
+    "prompt": "Two polished steel pinballs colliding once: a clear sharp metal-on-metal clink, very short high-frequency ring and subtle low impact body. Close-microphone foley, no music, voices or background noise.",
+    "src": "/sounds/pinball/ball-ball-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav",
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "ae1066b6a763c59f5a58608330ea6452d7c8c4a05a7bfa39f1fe162208139126",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0378
+  },
+  {
+    "id": "bumper",
+    "duration": 0.4,
+    "prompt": "One classic pinball pop bumper firing: a punchy rubber impact followed immediately by a tight solenoid thunk and a pleasant brief electromechanical bell ping. Single action, no music or voices.",
+    "src": "/sounds/pinball/bumper-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav",
+      "art/pinball-sounds/ai/flipper-hit.wav",
+      "art/pinball-sounds/ai/flipper-up.wav"
+    ],
+    "sha256": "6cb5721ccc4d7a1f09bd7bc8d1bf9e7607cf55f82df3bfb5d3563ba09acf5b54",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0582
+  },
+  {
+    "id": "launch",
+    "duration": 0.7,
+    "prompt": "One mechanical pinball launch: a compressed spring release, a quick steel-ball rattle rolling up a metal shooter lane, ending in a short clean metallic tick. No music, voices or background noise.",
+    "src": "/sounds/pinball/launch-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-hit.wav",
+      "art/pinball-sounds/ai/flipper-up.wav"
+    ],
+    "sha256": "5ecc9a14d09de295d7ff9cccfbf58f095bea5e13eccfaddd28e129fc42ae64ff",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0381
+  },
+  {
+    "id": "lock",
+    "duration": 0.6,
+    "prompt": "One steel pinball dropping into a pinball ball-lock scoop: two small descending metallic clunks and a firm retaining latch click. A little cabinet resonance. No music, voices or background noise.",
+    "src": "/sounds/pinball/lock-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav"
+    ],
+    "sha256": "98f71420fa44d8804ba9167faff8c405d9f7b2a11c3caa680918e0d5debd2993",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0562
+  },
+  {
+    "id": "release",
+    "duration": 0.5,
+    "prompt": "A pinball ball-lock ejector releasing one steel ball: a quick solenoid thump, a steel clink and a short ascending mechanical slide. No music, voices or background noise.",
+    "src": "/sounds/pinball/release-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-hit.wav",
+      "art/pinball-sounds/ai/flipper-up.wav"
+    ],
+    "sha256": "ef622eae96ade732694de3ad25455fc7aed82b4e9e2e365165bbd332cc558259",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0386
+  },
+  {
+    "id": "ramp-enter",
+    "duration": 0.8,
+    "prompt": "A steel pinball entering an elevated metal chess-themed ramp: a short accelerating metallic rolling rattle with two light guide-rail ticks. A physical arcade sound, no music or voices.",
+    "src": "/sounds/pinball/ramp-enter-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "02b58c0d16ae5254c420d5951115c307744082359f90733fd24760519b22e60c",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0619
+  },
+  {
+    "id": "ramp-complete",
+    "duration": 1.1,
+    "prompt": "A chess knight-tour pinball ramp completion cue: three soft ascending electromechanical bell notes, finishing with a physical steel-ball exit clink. Brief, restrained arcade reward, no voices or backing music.",
+    "src": "/sounds/pinball/ramp-complete-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav",
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "8ac2e5a3e0bd20a7b0542e97be95d5bd0a5ede09ae9b1ff023c846997d20ac4a",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.038
+  },
+  {
+    "id": "checkmate",
+    "duration": 1.8,
+    "prompt": "A satisfying short chess-pinball checkmate and multiball reward: four warm rising electromechanical chimes resolving into a low cabinet solenoid thunk. Clean, polished, restrained volume, no speech or backing music.",
+    "src": "/sounds/pinball/checkmate-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav",
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "d9adf7d310a1a9c03057fdef5edd69407e8be917835185280f10e437787c51a5",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0326
+  },
+  {
+    "id": "drain",
+    "duration": 0.65,
+    "prompt": "One steel pinball draining into a return trough: a hollow cabinet clunk, two diminishing metal-on-metal taps and a short quiet rolling tail. No voices or music.",
+    "src": "/sounds/pinball/drain-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav",
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "8fcc9e6514a1691a2ae6920a923018b23934d20723c8b9b91132d9ae4d7abc63",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0545
+  },
+  {
+    "id": "game-over",
+    "duration": 1.25,
+    "prompt": "A short gentle game-over cue for a chess-themed pinball machine: three mellow descending electromechanical bell notes with a soft cabinet click at the end. No harsh buzzer, speech or backing music.",
+    "src": "/sounds/pinball/game-over-v1.wav",
+    "model": "stabilityai/stable-audio-3-small-sfx",
+    "sourceType": "AI-generated foley, edited into event-specific cues",
+    "sourceFiles": [
+      "art/pinball-sounds/ai/flipper-down.wav",
+      "art/pinball-sounds/ai/flipper-hit.wav"
+    ],
+    "sha256": "effc34f4712d59bd6634f5699a0071d9058858b4ac9f7f183bd522a6252c4fd3",
+    "sampleRate": 44100,
+    "channels": 1,
+    "peak": 0.68,
+    "rms": 0.0399
+  }
+]

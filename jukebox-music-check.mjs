@@ -9,7 +9,7 @@ for (const track of JUKEBOX_TRACKS) {
  const file=metadata.find(item=>item.id===track.id);
  assert.equal(file.title,track.title); assert.equal(file.scene,track.scene);
  assert(file.duration>75 && file.duration<120);
- assert(file.peak<.95 && file.rms>.08);
+ assert(file.peak<=.5 && file.rms>.035 && file.rms<.1);
  assert(readFileSync(`public${file.src}`).length>1000000);
 }
 let audio,hidden=false,creates=0,plays=0,paused=true,ended=false,src='',volume=0;
@@ -28,8 +28,8 @@ player.start('home');await settle();assert.equal(src,first);assert.equal(plays,1
 ended=true;paused=true;events.get('ended')();await settle();assert.notEqual(src,first);assert.notEqual(player.getTitle(),title);assert.equal(creates,1);
 ended=true;paused=true;events.get('ended')();await settle();assert.equal(src,first,'playlist cycles without immediate repeats');
 player.next();await settle();assert.notEqual(src,first);
-player.start('roster');await settle();assert(src.includes('grease-stained-45'));assert.equal(creates,1);
-player.start('battle');await settle();assert(src.includes('quarter-slot-shuffle'));
+player.start('roster');await settle();assert(src.includes('slow-orbit'));assert.equal(creates,1);
+player.start('battle');await settle();assert(src.includes('night-drift'));
 player.setVolume(0);assert.equal(volume,0);player.setVolume(3);assert.equal(volume,.3);
 player.stop();const mutedPlays=plays;ended=true;events.get('ended')();await settle();assert.equal(plays,mutedPlays);assert.equal(player.isPlaying(),false);
 hidden=true;player.start('home');await settle();assert.equal(plays,mutedPlays);

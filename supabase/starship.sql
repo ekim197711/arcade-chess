@@ -1,3 +1,4 @@
+-- Legacy storage for the retired Starship Rescue mode. Retained for existing saves.
 -- Run after schema.sql. Mini-game saves never modify competitive ladder results.
 create table if not exists public.starship_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,

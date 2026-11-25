@@ -5,7 +5,7 @@ export type { MusicTrack } from "./jukeboxTracks.ts";
 export function createJukebox(createAudio: () => HTMLAudioElement = () => new Audio(), isHidden: () => boolean = () => document.hidden, random: () => number = Math.random) {
   let audio: HTMLAudioElement | null = null;
   let scene: MusicTrack = "home";
-  let volume = .7;
+  let volume = .45;
   let wanted = false;
   let attempt = 0;
   let pending = false;
