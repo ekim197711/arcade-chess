@@ -18,7 +18,7 @@ try {
    await page.goto(server.resolvedUrls.local[0]+'#'+route,{waitUntil:'domcontentloaded'});
    await page.locator(`.app-shell[data-screen="${route}"]`).waitFor();
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth),`${route} fits ${width}x${height}`);
+   assert(await page.evaluate(route=>document.documentElement.scrollWidth<=innerWidth&&(route==='home'||document.documentElement.scrollHeight<=innerHeight),route),`${route} fits ${width}x${height}`);
    if(route==='home'){
     await page.getByRole('heading',{name:'Play chess',exact:true}).waitFor();
     assert(!/Make it count|THE CHESS ARCADE|Real opponents\. Good games/.test(await page.locator('body').innerText()));

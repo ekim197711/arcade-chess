@@ -1,3 +1,4 @@
+-- Legacy score storage for retired Chess Pinball; retained for existing accounts.
 create table if not exists public.pinball_scores (
   user_id uuid primary key references auth.users(id) on delete cascade,
   score integer not null check (score between 0 and 2000000000),

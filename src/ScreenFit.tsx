@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 /** Fit a complete screen, including unusually short windows and browser zoom. */
-export function ScreenFit({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function ScreenFit({ children, className = "", scrollable = false }: { children: ReactNode; className?: string; scrollable?: boolean }) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (scrollable) return;
     const outer = viewport.current!, inner = content.current!;
     let frame = 0;
     const fit = () => {
@@ -25,6 +26,6 @@ export function ScreenFit({ children, className = "" }: { children: ReactNode; c
     window.addEventListener("resize", fit);
     fit();
     return () => { cancelAnimationFrame(frame); observer.disconnect(); mutations.disconnect(); inner.removeEventListener("load", fit, true); window.removeEventListener("resize", fit); };
-  }, []);
-  return <div ref={viewport} className={`screen-fit ${className}`}><div ref={content} className="screen-fit-content">{children}</div></div>;
+  }, [scrollable]);
+  return <div ref={viewport} className={`screen-fit ${scrollable ? "screen-fit-scroll" : ""} ${className}`}><div ref={content} className="screen-fit-content">{children}</div></div>;
 }

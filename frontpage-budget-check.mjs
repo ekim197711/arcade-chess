@@ -65,11 +65,11 @@ try {
     try {
       await page.goto(server.resolvedUrls.local[0]);
       await page.clock.runFor(1000);
-      await page.getByRole('button', { name: 'Game history', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Your games', exact: true }).first().waitFor();
       await page.waitForTimeout(150);
       assert.equal(await page.locator('.history-page').count(), 0, 'history rows are absent from home');
       assert.equal(requests.length, 4, 'home uses four bounded reads with online history deferred');
-      await page.getByRole('button', { name: 'Game history', exact: true }).click();
+      await page.getByRole('button', { name: 'Your games', exact: true }).first().click();
       const card = page.getByRole('region', { name: 'Your games' });
       const refresh = card.getByRole('button', { name: 'Refresh saved data', exact: true });
       await refresh.waitFor();
@@ -80,7 +80,7 @@ try {
       assert.equal(settingsPreferenceReads,0,'home never loads social preferences');
       assert.equal(saves, 0, '600 cached games are not uploaded on home');
       assert.equal(progressWrites, 0, 'pending results and guest merges are not replayed on home');
-      assert.equal(await card.locator('.history-item').count(), 50, 'only 50 rows are parsed and rendered initially');
+      assert.equal(await card.locator('.history-item').count(), 4, 'saved games render one bounded desktop page');
       const baseline = requests.length;
       await page.clock.fastForward(10 * 60 * 1000);
       await page.evaluate(() => { for (let i = 0; i < 100; i++) { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); } });
@@ -96,8 +96,10 @@ try {
       assert.equal(requests.length, baseline, 'card remounts reuse cached success or failure without requests');
       assert.equal(settingsPreferenceReads,1,'only the explicit Settings visit loads an emoji preference');
       if (!failReads) {
-        await card.getByRole('button', { name: 'Show more saved games', exact: true }).click();
-        assert.equal(await card.locator('.history-item').count(), 100);
+        const firstPage=await card.locator('.history-item').allTextContents();
+        await card.getByRole('button', { name: 'Next saved games', exact: true }).click();
+        assert.notDeepEqual(await card.locator('.history-item').allTextContents(),firstPage);
+        assert.equal(await card.locator('.history-item').count(), 4);
         assert.equal(requests.length, baseline, 'rendering more cached rows makes no requests');
         const moreOnline = page.waitForResponse(response => response.url().includes('/online_games'));
         await card.getByRole('button', { name: 'Load older online games', exact: true }).click();

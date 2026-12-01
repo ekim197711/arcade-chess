@@ -220,18 +220,6 @@ Only factual headers and mainline moves are included. Source commentary and vari
 
 Run `npm run import:legendary` from the project root to refresh the archive. The importer caches raw source downloads under ignored `.tmp/legendary-pgn/`; remove individual cached files before refreshing corrected upstream scores. Stable game IDs are derived from the normalized PGN. Review the import report before committing a refresh. Source download links remain visible on the archive and replay pages.
 
-## Chess Pinball
-
-Open **Practice → Chess Pinball** (`#pinball`). Left and right Shift control the corresponding flippers; Space launches and P pauses. Touch flipper buttons work on mobile. All three flipper pairs use the same left/right controls. The tall table scrolls to follow the lowest ball. Stronger flippers on the home, third and sixth ranks can return the ball to the upper targets. The Knight’s Tour ramp follows legal L-shaped moves, pays 750 points and ejects toward the king. The Castling Lock holds a ball for three seconds and immediately launches a free ball; a busy or full lock rejects the shot. Cabinet lights chase along the playfield, remaining steady for reduced-motion users. A game has three turns, with up to four balls in play after lock awards. Capture the pawn, knight, bishop, rook and queen bumpers to light **CHECK**, then hit the king for **CHECKMATE**, 5,000 bonus points and three-ball **MULTIBALL**. Captured targets reset for the next combo; a multiball turn ends only when every ball drains. Switching tabs or losing focus pauses physics.
-
-Personal best scores checkpoint locally as they increase, using `arcade-pinball-v1:<account-id-or-guest>`. Signed-in scores sync after each drained ball, on leaving through Back to arcade, and when reopening the mode. Offline scores remain local and can be retried. The leaderboard shows the top 20 plus the signed-in player's rank, using a chosen public name. It is a casual client-scored leaderboard, not a server-verified competition. Run `supabase/pinball.sql` in each environment before deploying. The RPC only updates its caller's best, rejects invalid scores and names, and exposes no account IDs in leaderboard results.
-
-Play is free of coin or credit gates. Verify pinball with `node pinball-check.mjs`, `node pinball-sound-check.mjs`, `node pinball-camera-ui-check.mjs` and `node pinball-db-check.mjs`.
-
-Pinball audio is driven by real physics events through `src/pinballSoundEvents.ts`. `src/pinballAudio.ts` lazily loads the sound bank only after an enabled pinball interaction, follows independent SFX mute/volume, scales impacts by speed, pans them across the table, limits repeated contacts and overlapping voices, and stops pending/active cues on pause or exit. Free balls exchange momentum when they collide; locked, elevated-ramp and shooter-lane balls do not collide with the lower playfield balls.
-
-The fifteen pinball cues use three AI-generated foley recordings from Stable Audio 3 Small SFX, edited into different materials and events. See `public/sounds/pinball/README.md` and `art/pinball-sounds/ai/provenance.json` for the generation source and reproducible bank-building process. Run `node pinball-audio-policy-check.mjs` and `node pinball-audio-ui-check.mjs` for mute, dynamics, decoding and real playback checks.
-
 ## Learn openings
 
 Open **Practice → Learn openings** (`#openings`) for 18 openings in easy, medium and hard groups, with three historic example games each. Read the opening idea, White’s and Black’s plans, typical structure and common mistakes. The original sources and recorded results accompany each example. Search by opening or player and filter by difficulty.
@@ -239,3 +227,7 @@ Open **Practice → Learn openings** (`#openings`) for 18 openings in easy, medi
 Examples start playing one move every two seconds. The speed selector offers 0.5, 1, 2, 3, 5 and 10 seconds per move; Pause, Previous and Next allow time to read the explanations. Manual stepping pauses autoplay, and playback stops at the final move or when leaving the lesson. Complete all three examples to earn an opening badge. Progress stays in this browser per player; previously earned badges are preserved.
 
 Scores come from the existing PGN Mentor archive and the three original classics. The factual moves are checked with chess.js; generated move notes describe board changes and possible lines of attention rather than engine evaluations. `scripts/select-opening-examples.mjs` and `scripts/annotate-opening-examples.mjs` rebuild the example inventory. Run `node opening-library-check.mjs`, `node opening-progress-check.mjs` and `node opening-autoplay-ui-check.mjs` to verify the course.
+
+## Front-page play choices
+
+The home page scrolls naturally and presents Standard and Freestyle human-game controls, separate Standard and Freestyle boss-ladder cards, Learn openings and Gambit Academy directly. There is no Practice submenu. The large cards use colored lighting and a slow sheen, disabled for reduced motion. Existing signed-in game resume, resign, refresh and matchmaking behavior remains in the shared human-play component. Starship Rescue and Chess Pinball are retired; old links return to home.
