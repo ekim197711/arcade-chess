@@ -3,17 +3,17 @@ import { readFileSync } from "node:fs";
 import { createJukebox } from "./src/jukeboxMusic.ts";
 import { JUKEBOX_TRACKS, OUTCOME_TRACKS } from "./src/jukeboxTracks.ts";
 
-const metadata = JSON.parse(readFileSync("public/music/jukebox/upbeat-manifest.json", "utf8"));
+const metadata = JSON.parse(readFileSync("public/music/jukebox/acoustic-manifest.json", "utf8"));
 const outcomes = Object.entries(OUTCOME_TRACKS).map(([scene, track]) => ({ ...track, scene }));
 assert.equal(metadata.length, JUKEBOX_TRACKS.length + outcomes.length);
 for (const track of [...JUKEBOX_TRACKS, ...outcomes]) {
   const file = metadata.find(item => item.id === track.id);
   assert.equal(file.title, track.title);
   assert.equal(file.scene, track.scene);
-  assert(file.peak < .9 && file.rms > .1);
+  assert(file.peak <= .34 && file.rms > .015 && file.rms <= .057);
   assert(readFileSync(`public${file.src}`).length > 90_000);
   if (outcomes.includes(track)) assert(file.duration > 6 && file.duration < 16);
-  else assert(file.bpm >= 120 && file.duration > 30);
+  else assert(file.bpm >= 65 && file.bpm <= 90 && file.duration > 45);
 }
 
 let audio, hidden = false, creates = 0, plays = 0;
@@ -59,25 +59,25 @@ assert.equal(creates, 1);
 
 player.start("roster");
 await settle();
-assert.match(audio.src, /boss-at-the-door/);
+assert.match(audio.src, /cedar-room/);
 audio.currentTime = 17;
 player.stop();
 assert.equal(audio.paused, true);
 player.start("roster", { id: "match-1", track: "win" });
 await settle();
-assert.match(audio.src, /crown-the-champion/);
+assert.match(audio.src, /a-quiet-toast/);
 await end();
-assert.match(audio.src, /boss-at-the-door/);
+assert.match(audio.src, /cedar-room/);
 assert.equal(audio.currentTime, 17);
 player.start("roster", { id: "match-1", track: "win" });
-assert.match(audio.src, /boss-at-the-door/, "Result cue only plays once");
+assert.match(audio.src, /cedar-room/, "Result cue only plays once");
 
 player.start("online", { id: "match-2", track: "online-loss" });
 await settle();
-assert.match(audio.src, /reset-and-reload/);
+assert.match(audio.src, /turning-the-page/);
 player.start("openings");
 await settle();
-assert.match(audio.src, /first-move-mambo/, "Leaving a result interrupts the cue");
+assert.match(audio.src, /first-light/, "Leaving a result interrupts the cue");
 player.start("roster");
 await settle();
 assert.equal(audio.currentTime, 17);
@@ -112,4 +112,4 @@ retry.start("home");
 await settle();
 assert.equal(attempts, 2);
 retry.stop();
-console.log("PASS eleven instrumental assets, playlist rotation, mode changes, pause and resume, one-shot outcomes, mute, volume and autoplay retry.");
+console.log("PASS quiet instrumental assets, playlist rotation, mode changes, pause and resume, one-shot outcomes, mute, volume and autoplay retry.");

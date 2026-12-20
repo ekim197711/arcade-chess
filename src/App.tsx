@@ -926,7 +926,7 @@ function App() {
     : playMode;
   const activeMusicTrack: MusicTrack = screen === "roster" || screen === "result"
     ? resultMode === "freestyle" ? "freestyle" : "roster"
-    : screen === "online" || screen === "openings" || screen === "gambits" ? screen : "home";
+    : screen === "online" || screen === "lessons" || screen === "openings" || screen === "gambits" ? screen : "home";
   const quiet = screen === "battle" || isReviewPage || musicPauses.size > 0;
   const currentCue = musicCue?.route === route ? musicCue : undefined;
   const musicState = useRef({ activeMusicTrack, quiet, musicEnabled, currentCue });
@@ -2300,7 +2300,7 @@ function App() {
                 <h2>Audio</h2>
 
                 <button className="settings-toggle" type="button" aria-pressed={musicEnabled} onClick={toggleMusic}>
-                  <span><Music2 size={17} /> Arcade music</span><b>{musicEnabled ? "ON" : "OFF"}</b>
+                  <span><Music2 size={17} /> Background music</span><b>{musicEnabled ? "ON" : "OFF"}</b>
                 </button>
                 <label className="settings-range-label settings-volume-label" htmlFor="settings-music-volume"><span>MUSIC VOLUME</span><strong>{musicVolume}%</strong></label>
                 <input id="settings-music-volume" className="settings-range" type="range" min="0" max="100" step="1" value={musicVolume} aria-label="Music volume" onChange={(event) => setMusicVolume(Number(event.currentTarget.value))} />

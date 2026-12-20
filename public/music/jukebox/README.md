@@ -1,19 +1,22 @@
 # Arcade Gambit soundtrack
 
-The active soundtrack has seven original menu instrumentals and four result pieces. Run `python scripts/compose-upbeat.py` to regenerate the MP3s and `upbeat-manifest.json`.
+The active soundtrack uses quiet acoustic-style arrangements. Felt piano, nylon guitar, upright bass, cello, flute, vibraphone and soft brushes trade short phrases with room for rests. The eight menu pieces run at 70–88 BPM. Four short pieces play once after a win or loss.
 
-| Area | Style |
+| Area | Track |
 | --- | --- |
-| Home arcade | Funk and chiptune |
-| Standard boss ladder | Synth rock |
-| Freestyle boss ladder | Jazz fusion |
-| Online lobby | House |
-| Learn openings | Latin piano |
-| Gambit Academy | Swing |
+| Home | Open Window, Late Morning |
+| Standard boss ladder | Cedar Room |
+| Freestyle boss ladder | Changing Light |
+| Online lobby | A Table by the Window |
+| Chess Lessons | Pencil Marks |
+| Learn openings | First Light |
+| Gambit Academy | Under the Linden |
 
-Music pauses during games, lessons and analysis. A fresh win or loss plays a result piece once, then the menu track resumes. The music volume and mute controls also cover result pieces.
+Music pauses as soon as an online match or boss battle opens. It also pauses during interactive lessons and analysis. A fresh win or loss plays a result piece once, then the menu track resumes. The music volume and mute controls also cover result pieces.
 
-The previous soundtrack is documented below.
+Run `python scripts/compose-acoustic.py` with NumPy and FFmpeg, or install `imageio-ffmpeg` to supply the encoder. Fixed seeds reproduce the synthesized instruments and original arrangements. The script writes stereo MP3s and measured levels to `acoustic-manifest.json`.
+
+Earlier soundtracks are kept for older builds.
 
 # Smooth sessions
 

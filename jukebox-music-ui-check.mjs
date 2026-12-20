@@ -20,7 +20,7 @@ try {
  await page.getByRole('button',{name:'Music & volume',exact:true}).click();
  const next=page.getByRole('button',{name:'Next song',exact:true});await next.waitFor();
  assert(await next.isDisabled());assert.equal(requests.length,0);
- await page.getByRole('button',{name:'Arcade music OFF',exact:true}).click();
+ await page.getByRole('button',{name:'Background music OFF',exact:true}).click();
  await page.waitForFunction(()=>window.jukeboxElements.some(a=>a.src.includes('/music/jukebox/')&&!a.paused&&a.currentTime>.05));
  const current=()=>page.evaluate(()=>{const a=window.jukeboxElements.find(a=>a.src.includes('/music/jukebox/'));return {src:a.src,paused:a.paused,time:a.currentTime,volume:a.volume,loop:a.loop};});
  const first=await current();assert.equal(first.loop,false);
@@ -28,15 +28,17 @@ try {
  const second=await current();assert.notEqual(first.src,second.src);
  await page.evaluate(()=>{const a=window.jukeboxElements.find(a=>a.src.includes('/music/jukebox/'));a.currentTime=a.duration-.1;});
  await page.waitForFunction(second=>window.jukeboxElements.some(a=>a.src!==second&&!a.paused&&a.currentTime<5),second.src,{timeout:10000});
- assert.match(await page.locator('.jukebox-now-playing').textContent(),/Extra Credit|Bonus Round/);
+ assert.match(await page.locator('.jukebox-now-playing').textContent(),/Open Window|Late Morning/);
  await page.getByRole('slider',{name:'Music volume',exact:true}).fill('30');
  assert(Math.abs((await current()).volume-.09)<.001);
- await page.getByRole('button',{name:'Arcade music ON',exact:true}).click();assert.equal((await current()).paused,true);assert(await next.isDisabled());
- await page.getByRole('button',{name:'Arcade music OFF',exact:true}).click();
+ await page.getByRole('button',{name:'Background music ON',exact:true}).click();assert.equal((await current()).paused,true);assert(await next.isDisabled());
+ await page.getByRole('button',{name:'Background music OFF',exact:true}).click();
  const goto=async route=>page.evaluate(value=>{location.hash=value;},route);
  const playing=slug=>page.waitForFunction(slug=>window.jukeboxElements.some(a=>a.src.endsWith(`/${slug}.mp3`)&&!a.paused),slug);
  const silent=()=>page.waitForFunction(()=>window.jukeboxElements.every(a=>a.paused));
- await goto('openings'); await playing('first-move-mambo');
+ await goto('lessons');await playing('pencil-marks');
+ await page.getByRole('button',{name:'Start course',exact:true}).click();await silent();
+ await goto('openings'); await playing('first-light');
  await page.getByRole('searchbox').fill('Italian Game');
  await page.locator('.opening-choice').click();
  await silent();
@@ -45,7 +47,7 @@ try {
   if(n<4)await silent();
  }
  await page.getByRole('heading',{name:'Lesson completed'}).waitFor();
- await playing('first-move-mambo');
+ await playing('first-light');
  await page.getByRole('button',{name:'What if?',exact:true}).click();await silent();
  const recommendation=page.locator('.opening-best strong');
  await recommendation.waitFor({timeout:30000});
@@ -59,7 +61,7 @@ try {
  await page.getByRole('button',{name:'Previous variation move'}).click();
  await recommendation.waitFor({timeout:30000});
  await page.getByRole('button',{name:'Return to lesson',exact:true}).click();
- await playing('first-move-mambo');
+ await playing('first-light');
  assert.deepEqual(await page.locator('.opening-score button').allTextContents(),['e4','e5','Nf3','Nc6','Bc4','Bc5','c3','Nf6','d4']);
  await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'Moves',exact:true}).click();
@@ -71,27 +73,27 @@ try {
  await page.getByRole('button',{name:'Return to lesson',exact:true}).click();
  await page.getByText('Reviewing move 1 of 9').waitFor();
  await page.setViewportSize({width:1280,height:1000});
- await goto('gambits');await playing('gambit-stomp');
+ await goto('gambits');await playing('under-the-linden');
  await page.getByRole('button',{name:'Try this gambit'}).click();await silent();
- await goto('roster');await playing('boss-at-the-door');
- await page.getByLabel('PLAY MODE',{exact:true}).selectOption('freestyle');await playing('shuffle-the-deck');
+ await goto('roster');await playing('cedar-room');
+ await page.getByLabel('PLAY MODE',{exact:true}).selectOption('freestyle');await playing('changing-light');
  await page.getByRole('button',{name:/Fight against/}).click();await silent();
  await page.getByRole('button',{name:'AUTO CHECKMATE',exact:true}).click();
- await page.getByRole('heading',{name:'Victory',exact:true}).waitFor();await playing('crown-the-champion');
+ await page.getByRole('heading',{name:'Victory',exact:true}).waitFor();await playing('a-quiet-toast');
  const result=page.url().split('#')[1];
- await page.evaluate(()=>{const a=window.jukeboxElements.find(a=>a.src.endsWith('/crown-the-champion.mp3'));a.currentTime=a.duration-.12;});
- await playing('shuffle-the-deck');
- await goto('roster');await goto(result);await playing('shuffle-the-deck');
+ await page.evaluate(()=>{const a=window.jukeboxElements.find(a=>a.src.endsWith('/a-quiet-toast.mp3'));a.currentTime=a.duration-.12;});
+ await playing('changing-light');
+ await goto('roster');await goto(result);await playing('changing-light');
  await goto('roster');await page.getByRole('button',{name:/Fight against/}).click();await silent();
  await page.getByRole('button',{name:'RESIGN',exact:true}).click();
- await playing('back-for-another');
+ await playing('another-morning');
  await page.getByRole('button',{name:'Mute music',exact:true}).click();await silent();
  const tracks=await page.evaluate(async()=>{
-  const context=new AudioContext();const metadata=await(await fetch('/music/jukebox/upbeat-manifest.json')).json();const results=[];
+  const context=new AudioContext();const metadata=await(await fetch('/music/jukebox/acoustic-manifest.json')).json();const results=[];
   for(const track of metadata){const response=await fetch(track.src);const buffer=await context.decodeAudioData(await response.arrayBuffer());let energy=0;const samples=buffer.getChannelData(0);for(let i=0;i<samples.length;i+=32)energy+=samples[i]**2;results.push({title:track.title,seconds:buffer.duration,channels:buffer.numberOfChannels,energy});}
   await context.close();return results;
  });
- assert.equal(tracks.length,11);assert(tracks.every(t=>t.seconds>6&&t.channels===2&&t.energy>5));
+ assert.equal(tracks.length,12);assert(tracks.every(t=>t.seconds>6&&t.channels===2&&t.energy>5));
  for(const width of [390,1280]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
- assert.deepEqual(errors,[]);console.log('PASS eleven stereo instrumentals, volume, mode music, live pause, one-shot match results and Stockfish-guided what-if play.');
+ assert.deepEqual(errors,[]);console.log('PASS twelve stereo instrumentals, volume, mode music, live pause, one-shot match results and Stockfish-guided what-if play.');
 }finally{await browser?.close();await server.close();}

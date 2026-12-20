@@ -1,0 +1,122 @@
+[
+  {
+    "id": "open-window",
+    "title": "Open Window",
+    "scene": "home",
+    "bpm": 74,
+    "duration": 80.64,
+    "src": "/music/jukebox/open-window.mp3",
+    "peak": 0.34,
+    "rms": 0.0363
+  },
+  {
+    "id": "late-morning",
+    "title": "Late Morning",
+    "scene": "home",
+    "bpm": 82,
+    "duration": 55.48,
+    "src": "/music/jukebox/late-morning.mp3",
+    "peak": 0.34,
+    "rms": 0.0544
+  },
+  {
+    "id": "cedar-room",
+    "title": "Cedar Room",
+    "scene": "roster",
+    "bpm": 70,
+    "duration": 85.09,
+    "src": "/music/jukebox/cedar-room.mp3",
+    "peak": 0.34,
+    "rms": 0.0475
+  },
+  {
+    "id": "changing-light",
+    "title": "Changing Light",
+    "scene": "freestyle",
+    "bpm": 88,
+    "duration": 84.62,
+    "src": "/music/jukebox/changing-light.mp3",
+    "peak": 0.34,
+    "rms": 0.0404
+  },
+  {
+    "id": "a-table-by-the-window",
+    "title": "A Table by the Window",
+    "scene": "online",
+    "bpm": 84,
+    "duration": 71.37,
+    "src": "/music/jukebox/a-table-by-the-window.mp3",
+    "peak": 0.34,
+    "rms": 0.0413
+  },
+  {
+    "id": "pencil-marks",
+    "title": "Pencil Marks",
+    "scene": "lessons",
+    "bpm": 70,
+    "duration": 64.51,
+    "src": "/music/jukebox/pencil-marks.mp3",
+    "peak": 0.34,
+    "rms": 0.0549
+  },
+  {
+    "id": "first-light",
+    "title": "First Light",
+    "scene": "openings",
+    "bpm": 76,
+    "duration": 78.59,
+    "src": "/music/jukebox/first-light.mp3",
+    "peak": 0.34,
+    "rms": 0.0406
+  },
+  {
+    "id": "under-the-linden",
+    "title": "Under the Linden",
+    "scene": "gambits",
+    "bpm": 86,
+    "duration": 69.78,
+    "src": "/music/jukebox/under-the-linden.mp3",
+    "peak": 0.34,
+    "rms": 0.0407
+  },
+  {
+    "id": "a-quiet-toast",
+    "title": "A Quiet Toast",
+    "scene": "win",
+    "bpm": 72,
+    "duration": 9.47,
+    "src": "/music/jukebox/a-quiet-toast.mp3",
+    "peak": 0.34,
+    "rms": 0.0402
+  },
+  {
+    "id": "another-morning",
+    "title": "Another Morning",
+    "scene": "loss",
+    "bpm": 66,
+    "duration": 10.07,
+    "src": "/music/jukebox/another-morning.mp3",
+    "peak": 0.34,
+    "rms": 0.0344
+  },
+  {
+    "id": "a-small-celebration",
+    "title": "A Small Celebration",
+    "scene": "online-win",
+    "bpm": 74,
+    "duration": 12.53,
+    "src": "/music/jukebox/a-small-celebration.mp3",
+    "peak": 0.34,
+    "rms": 0.0494
+  },
+  {
+    "id": "turning-the-page",
+    "title": "Turning the Page",
+    "scene": "online-loss",
+    "bpm": 68,
+    "duration": 13.39,
+    "src": "/music/jukebox/turning-the-page.mp3",
+    "peak": 0.34,
+    "rms": 0.0447
+  }
+]
