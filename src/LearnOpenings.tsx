@@ -1,68 +1,123 @@
-﻿import { useEffect, useMemo, useState } from 'react';
-import { Chess } from './chess';
-import { FinalPositionBoard } from './FinalPositionBoard';
-import type { PieceStyle } from './PieceArtwork';
-import { OPENING_COURSE } from './openingCourse';
-import { PagedItems } from './PagedItems';
-import './learnOpenings.css';
-export default function LearnOpenings({accountId,theme,light,dark,onClose}:{accountId:string;theme:PieceStyle;light:string;dark:string;onClose:()=>void}) {
- const storageKey=`arcade-opening-badges-v1:${accountId}`;
- const [badges,setBadges]=useState<string[]>(()=>{try {const value:unknown=JSON.parse(localStorage.getItem(storageKey)||'[]');const saved=Array.isArray(value)?value.filter((id):id is string=>typeof id==='string'):[];
- if(!saved.includes('course-expanded-v2')){for(const item of OPENING_COURSE){if(item.legacy&&saved.includes(item.legacy))saved.push('opening:'+item.id);}saved.push('course-expanded-v2');try{localStorage.setItem(storageKey,JSON.stringify(saved));}catch{/* Keep earned badges in memory if storage is unavailable. */}}
- return saved;}catch{return [];}});
- const [selected,setSelected]=useState(OPENING_COURSE[0].id);
- const [example,setExample]=useState(0),[step,setStep]=useState(0),[started,setStarted]=useState(false),[saveError,setSaveError]=useState(false);
- const [libraryOpen,setLibraryOpen]=useState(false);
- const [playing,setPlaying]=useState(false),[moveSeconds,setMoveSeconds]=useState(2);
- const [level,setLevel]=useState('All'),[query,setQuery]=useState(''),[topic,setTopic]=useState('Idea');
- const lesson=OPENING_COURSE.find(item=>item.id===selected)!;
- const game=lesson.games[example];
- const filtered=OPENING_COURSE.filter(item=>(level==='All'||item.level===level)&&`${item.name} ${item.games.map(game=>`${game.white} ${game.black}`).join(' ')}`.toLowerCase().includes(query.toLowerCase().trim()));
- const positions=useMemo(()=>{const full=new Chess();full.loadPgn(game.moves);const position=new Chess();return [''].concat(full.history().map(move=>{position.move(move);return position.pgn();}));},[game]);
- const moves=useMemo(()=>{const position=new Chess();position.loadPgn(game.moves);return position.history();},[game]);
- const autoplayActive=playing&&started&&!libraryOpen&&step<moves.length;
- useEffect(()=>{
-  if(!autoplayActive)return;
-  const timer=window.setTimeout(()=>setStep(value=>Math.min(value+1,moves.length)),moveSeconds*1000);
-  return ()=>window.clearTimeout(timer);
- },[autoplayActive,step,moveSeconds,moves.length,game.id]);
- useEffect(()=>{
-  const onVisibility=()=>{if(document.hidden)setPlaying(false);};
-  document.addEventListener('visibilitychange',onVisibility);
-  return ()=>document.removeEventListener('visibilitychange',onVisibility);
- },[]);
- const completed=(id:string)=>badges.includes(id);
- const openingEarned=(item:typeof OPENING_COURSE[number])=>completed('opening:'+item.id)||item.games.every(game=>completed(game.id));
- const earned=OPENING_COURSE.filter(openingEarned).length;
- function chooseOpening(id:string){setPlaying(false);setLibraryOpen(false);setSelected(id);setExample(0);setStep(0);setStarted(false);setTopic('Idea');}
- function chooseGame(index:number){setPlaying(false);setExample(index);setStep(0);setStarted(false);}
- function complete(){const next=Array.from(new Set([...badges,game.id]));setBadges(next);try{localStorage.setItem(storageKey,JSON.stringify(next));setSaveError(false);}catch{setSaveError(true);}}
- const topicText=topic==='Idea'?lesson.idea:topic==='Plans'?null:topic==='Structure'?lesson.structure:lesson.pitfall;
- return <section className="opening-course" data-library-open={libraryOpen}>
-  <header><div><h1>Learn openings</h1><p>{OPENING_COURSE.length} openings · {OPENING_COURSE.reduce((total,item)=>total+item.games.length,0)} historic games · Learn the plans behind the moves.</p></div><div className="opening-header-actions"><button className="opening-browse" aria-expanded={libraryOpen} onClick={()=>{setPlaying(false);setLibraryOpen(!libraryOpen);}}>{libraryOpen?'Back to lesson':'Browse openings'}</button><button onClick={onClose}>Back to arcade</button></div></header>
-  <div className="opening-layout">
-   <aside className="opening-panel opening-library"><h2>Your lessons</h2>
-    <label>Difficulty<select value={level} onChange={event=>setLevel(event.target.value)}>{['All','Easy','Medium','Hard'].map(value=><option key={value}>{value}</option>)}</select></label>
-    <label>Find opening or player<input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Try French or Tal"/></label>
-    <p className="opening-found">{filtered.length} openings found</p>
-    <PagedItems key={`${level}/${query}`} pageSize={4} mobilePageSize={3} label="Openings">{filtered.map(item=><button className="opening-choice" key={item.id} aria-pressed={selected===item.id} onClick={()=>chooseOpening(item.id)}><small>{item.level}</small><strong>{item.name}</strong><span>{item.games.filter(game=>completed(game.id)).length} / {item.games.length} games completed{openingEarned(item)?' · 🏅':''}</span></button>)}</PagedItems>
-    {filtered.length===0&&<p>No matches. Try another opening or player.</p>}
-    <p>{earned} / {OPENING_COURSE.length} opening badges earned</p><small>Complete all three games in an opening to earn its badge. Progress is saved for this player in this browser.</small>
-   </aside>
-   <div className="opening-main">
-    {!started?<article className="opening-intro"><small>{lesson.level} · Opening ideas</small><h2>{lesson.name}</h2><p className="opening-sequence">{lesson.prefix.split(' ').map((san,i)=>`${i%2===0?`${Math.floor(i/2)+1}. `:''}${san}`).join(' ')}</p>
-     <nav className="opening-topics" aria-label="Opening explanation">{['Idea','Plans','Structure','Mistakes'].map(value=><button key={value} aria-pressed={topic===value} onClick={()=>setTopic(value)}>{value}</button>)}</nav>
-     <div className="opening-topic-content">{topicText?<p>{topicText}</p>:<><h3>White’s plan</h3><p>{lesson.white}</p><h3>Black’s plan</h3><p>{lesson.black}</p></>}</div>
-     <button onClick={()=>{setStep(0);setPlaying(true);setStarted(true);}}>Start example game</button><p className="opening-reading-note">Try each example to see how the same opening can lead to different middlegames and results.</p>
-    </article>:<><div className="opening-replay-heading"><strong>{lesson.name}</strong><button onClick={()=>{setPlaying(false);setStarted(false);}}>Opening ideas</button></div><FinalPositionBoard pgn={positions[step]} color="w" theme={theme} light={light} dark={dark}/><nav className="opening-controls" aria-label="Game steps"><button disabled={step===0} onClick={()=>{setPlaying(false);setStep(step-1);}}>Previous</button><output aria-label="Game progress">{step} / {moves.length}</output><button disabled={step===moves.length} onClick={()=>{setPlaying(false);setStep(step+1);}}>Next move</button></nav><div className="opening-autoplay"><button disabled={step===moves.length} aria-pressed={autoplayActive} onClick={()=>setPlaying(!autoplayActive)}>{autoplayActive?'Pause autoplay':'Play automatically'}</button><label>Speed<select aria-label="Autoplay speed" value={moveSeconds} onChange={event=>setMoveSeconds(Number(event.target.value))}>{[.5,1,2,3,5,10].map(seconds=><option key={seconds} value={seconds}>{seconds}s per move</option>)}</select></label></div></>}
-   </div>
-   <aside className="opening-panel opening-example"><h2>Historic examples</h2><label>Example game<select value={example} onChange={event=>chooseGame(Number(event.target.value))}>{lesson.games.map((item,index)=><option key={item.id} value={index}>{index+1}. {item.year} · {item.white} vs. {item.black}{completed(item.id)?' · Completed':''}</option>)}</select></label>
-    <h3>{game.white} vs. {game.black}</h3><p>{game.title} · {game.year} · {game.result}</p><a href={game.source} target="_blank" rel="noreferrer">Original game source</a>
-    {!started&&<><p>{game.context}</p><p><strong>Focus:</strong> {lesson.structure}</p></>}{game.note&&<p><small>{game.note}</small></p>}
-    {started&&<div className="opening-move-note" aria-live="polite"><h3>{step?`${Math.ceil(step/2)}${step%2?'.':'...'} ${moves[step-1]}`:'Starting position'}</h3><p>{step?game.comments[step-1]:'Both armies are ready. Step forward to see the opening plan unfold.'}</p>
-     {step===moves.length&&<><h3>Example complete</h3><button onClick={complete}>{completed(game.id)?'🏅 Example completed':'Complete example & save progress'}</button>{completed(game.id)&&<p role="status">{openingEarned(lesson)?`🏅 ${lesson.badge} — opening complete!`:`${lesson.games.filter(item=>completed(item.id)).length} / 3 examples complete. Keep going for the opening badge.`}</p>}{example<lesson.games.length-1&&<button onClick={()=>chooseGame(example+1)}>Next historic example</button>}{saveError&&<p role="alert">Browser storage is unavailable. Progress may not survive a reload.</p>}</>}
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Search, Trophy } from "lucide-react";
+import { OpeningPractice, type PracticeProps } from "./OpeningPractice";
+import { PagedItems } from "./PagedItems";
+import { PieceArtwork } from "./PieceArtwork";
+import { learningProgressKeys } from "./progress";
+import "./learnOpenings.css";
+
+const lessons = __OPENING_COURSE__;
+const filters = { all: "All lessons", w: "Openings", b: "Defences" };
+
+function normalize(value: string) {
+  return value.normalize("NFD").toLowerCase().replace(/defense/g, "defence").replace(/[^a-z0-9]/g, "");
+}
+
+function readBadges(key: string) {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(data) ? data.filter((id): id is string => typeof id === "string") : [];
+  } catch { return []; }
+}
+
+function loadProgress(key: string) {
+  const saved = new Set(readBadges(key));
+  for (const item of lessons) {
+    const classic = !saved.has("course-expanded-v2") && item.legacy && saved.has(item.legacy);
+    if (classic || item.gameIds.every(id => saved.has(id))) saved.add("opening:" + item.id);
+  }
+  saved.add("course-expanded-v2");
+  return saved;
+}
+
+type Props = PracticeProps & {
+  accountId: string;
+  lessonId?: string;
+  navigate: (route: string) => void;
+};
+
+export default function LearnOpenings({ accountId, lessonId, navigate, ...board }: Props) {
+  const key = learningProgressKeys.openings(accountId);
+  const [badges, setBadges] = useState(() => loadProgress(key));
+  const [saveError, setSaveError] = useState(false);
+  const [filter, setFilter] = useState<keyof typeof filters>("all");
+  const [level, setLevel] = useState("");
+  const [query, setQuery] = useState("");
+  const [last, setLast] = useState(lessonId);
+  const [attempt, setAttempt] = useState(0);
+  const completed = (id: string) => badges.has("opening:" + id);
+  const earned = lessons.filter(item => completed(item.id)).length;
+  const lesson = lessons.find(item => item.id === lessonId);
+
+  useEffect(() => {
+    try {
+      const merged = new Set([...readBadges(key), ...badges]);
+      localStorage.setItem(key, JSON.stringify([...merged]));
+      setSaveError(false);
+    } catch { setSaveError(true); }
+  }, [key, badges]);
+
+  const warning = saveError && <p role="alert">Storage unavailable. Progress is temporary.</p>;
+  if (lesson) {
+    return <OpeningPractice key={lesson.id + attempt} {...board} lesson={lesson} warning={warning}
+      onBack={() => navigate("openings")} onRestart={() => setAttempt(value => value + 1)}
+      onComplete={() => setBadges(previous => new Set(previous).add("opening:" + lesson.id))} />;
+  }
+
+  const search = normalize(query);
+  const results = lessons.filter(item =>
+    (filter === "all" || item.guide.side === filter) &&
+    (!level || item.level === level) &&
+    [item.name, ...item.aliases].some(name => normalize(name).includes(search)));
+
+  return <section className="opening-course opening-library">
+    <header className="opening-heading">
+      <div>
+        <h1>Learn openings</h1>
+        <p>Choose a lesson and play five guided moves. Your opponent replies automatically.</p>
+      </div>
+      <div className="opening-total">
+        <Trophy aria-hidden="true" size={18} />
+        <span>{earned} / {lessons.length} completed</span>
+        <progress aria-label="Lessons completed" max={lessons.length} value={earned} />
+      </div>
+      <button className="opening-exit" onClick={() => navigate("home")}><ArrowLeft size={16} /> Back to arcade</button>
+    </header>
+    <div className="opening-tools">
+      <nav className="arena-segmented" aria-label="Lesson type">
+        {(Object.keys(filters) as (keyof typeof filters)[]).map(id =>
+          <button key={id} aria-pressed={filter === id} onClick={() => { setFilter(id); setLast(undefined); }}>
+            {filters[id]}{id !== "all" && <span>{id === "w" ? "White" : "Black"}</span>}
+          </button>)}
+      </nav>
+      {warning}
+      <select aria-label="Difficulty" value={level} onChange={event => { setLevel(event.target.value); setLast(undefined); }}>
+        <option value="">All levels</option>
+        <option>Easy</option>
+        <option>Medium</option>
+        <option>Hard</option>
+      </select>
+      <label className="opening-search"><Search size={17} aria-hidden="true" />
+        <input type="search" aria-label="Search lessons" placeholder="Search lessons" value={query}
+          onChange={event => { setQuery(event.target.value); setLast(undefined); }} />
+      </label>
+    </div>
+    {results.length ? <PagedItems key={filter + level + query} pageSize={6} mobilePageSize={3} label="Lessons"
+      focusIndex={results.findIndex(item => item.id === last)}>
+      {results.map(({ name, id, guide, level }) =>
+        <button key={id} className="opening-choice" data-level={level}
+          onClick={() => { setLast(id); navigate("openings/" + id); }}>
+          <span className="opening-meta"><i aria-hidden="true" />{level}<span>Play as {guide.side === "w" ? "White" : "Black"}</span></span>
+          <strong>{name}</strong>
+          <span className="opening-goal">{guide.goal}</span>
+          <span className="opening-art" aria-hidden="true"><PieceArtwork theme={board.theme} color={guide.side} type={guide.piece} /></span>
+          {completed(id)
+            ? <span className="opening-done"><CheckCircle2 size={16} /> Completed</span>
+            : <span className="opening-start">Practise <ArrowRight size={16} /></span>}
+        </button>)}
+    </PagedItems> : <div className="opening-empty">
+      <p>No lessons match your search and filters.</p>
+      <button onClick={() => { setQuery(""); setFilter("all"); setLevel(""); }}>Show all lessons</button>
     </div>}
-   </aside>
-  </div>
- </section>;
+  </section>;
 }

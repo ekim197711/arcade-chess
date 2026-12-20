@@ -43,11 +43,12 @@ try {
   }
 
   await server.listen();
-  browser = await chromium.launch({ channel: 'msedge', headless: true });
-  const page = await browser.newPage();
+  browser = await chromium.launch({ headless: true, ...(process.env.BRAVE_PATH ? { executablePath: process.env.BRAVE_PATH } : { channel: 'msedge' }) });
+  const page = await browser.newPage({hasTouch:true});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(({ pgn }) => {
+    localStorage.setItem('arcade-gambit-storage-notice-v1', 'acknowledged');
     localStorage.setItem('neon-knights-sound-v1', 'off');
     localStorage.setItem('neon-knights-music-v1', 'off');
     localStorage.setItem('arcade-chess-history-v1', JSON.stringify([{
@@ -70,6 +71,7 @@ try {
   await page.getByRole('button', { name: /2\. g4/ }).click();
   assert.match(await advantage.innerText(), /Black has a forced mate/);
   await page.getByRole('button', { name: 'End', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'What if?', exact: true }).isDisabled(), true);
   assert.match(await advantage.innerText(), /Black wins by checkmate/);
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
   assert.match(await advantage.innerText(), /Black has a forced mate/);
@@ -80,11 +82,39 @@ try {
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await advantage.waitFor();
-  for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
-    const box = await advantage.boundingBox();
-    assert.ok(box.width > 0 && box.x >= 0 && box.x + box.width <= width);
+  for (const [width, height] of [[1440, 900], [1280, 650], [740, 420], [390, 844], [320, 900]]) {
+    await page.setViewportSize({ width, height });
+    for (const control of [page.getByRole('button', { name: 'What if?', exact: true }), page.getByLabel('Replay chessboard', { exact: true })]) {
+      const box = await control.boundingBox();
+      assert.ok(box && box.width > 0 && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= height, `replay fits ${width}×${height}`);
+    }
   }
+  const square = name => page.locator('[data-square="' + name + '"]');
+  await page.getByRole('button', {name:'Start',exact:true}).click();
+  await square('e2').tap();
+  assert.match(await square('e2').getAttribute('aria-pressed'), /false/);
+  await page.getByRole('button', {name:'What if?',exact:true}).click();
+  await square('e2').tap();
+  await square('e4').tap();
+  await square('c7').dragTo(square('c5'));
+  await page.getByText('Sicilian Defence', {exact:true}).waitFor();
+  assert.equal(await page.locator('.review-piece-rating').count(),0);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.getByLabel('Replay position').inputValue(),'1');
+  await page.getByRole('button',{name:'Return to game'}).click();
+  assert.equal(await page.getByLabel('Replay position').inputValue(),'0');
+  await page.getByRole('button',{name:'Flip board'}).click();
+  await page.getByRole('button', {name:'What if?',exact:true}).click();
+  for (const [from,to] of [['a2','a4'],['h7','h5'],['a4','a5'],['h5','h4'],['a5','a6'],['h4','h3'],['a6','b7'],['h3','g2'],['b7','a8']]) {
+    await square(from).tap();
+    await square(to).tap();
+  }
+  assert.equal(await page.getByRole('menuitem',{name:/Promote to/}).count(),4);
+  await page.getByRole('menuitem',{name:'Promote to Knight'}).click();
+  assert.match(await square('a8').getAttribute('aria-label'),/White n/);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.review-board .square').count(),64);
+  assert.match(await square('a8').getAttribute('aria-label'),/Black r/);
   assert.deepEqual(errors, []);
   console.log('PASS review advantage: score direction, historic navigation, both checkmates, repetition draw, pending/failure, variations, responsive layout');
 } finally {

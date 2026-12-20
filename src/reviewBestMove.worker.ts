@@ -7,7 +7,7 @@ self.onmessage = (event: MessageEvent<string>) => {
   try {
     const position = new Chess(fen);
     const first = position.isGameOver() ? undefined : position.moves()[0];
-    const san = first ? analyzeMove(fen, first).suggested : null;
-    self.postMessage({ fen, san });
+    const result = first ? analyzeMove(fen, first) : null;
+    self.postMessage({ fen, san: result?.suggested ?? null, score: result?.evaluationBefore });
   } catch { self.postMessage({ fen, san: null }); }
 };

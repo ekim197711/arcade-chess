@@ -9,8 +9,8 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({ channel: 'msedge', headless: true });
-  const page = await browser.newPage();
+  browser = await chromium.launch({ headless: true, ...(process.env.BRAVE_PATH ? { executablePath: process.env.BRAVE_PATH } : { channel: 'msedge' }) });
+  const page = await browser.newPage({hasTouch:true});
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -31,7 +31,7 @@ try {
     const original = AudioContext.prototype.createBufferSource;
     AudioContext.prototype.createBufferSource = function () {
       const source = original.call(this), start = source.start.bind(source);
-      source.start = (...args) => { window.soundStarts++; return start(...args); };
+      source.start = (...args) => { /* Board audio has a scheduled start time. UI clicks use start(). */ if (args.length) window.soundStarts++; return start(...args); };
       return source;
     };
   });

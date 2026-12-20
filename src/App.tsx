@@ -1,5 +1,8 @@
+import { useBoardView } from "./BoardView";
 import { playJukeboxClick } from "./jukeboxClicks";
-import { arcadeJukebox, type MusicTrack } from "./jukeboxMusic";
+import { arcadeJukebox, type MusicCue } from "./jukeboxMusic";
+import type { MusicTrack } from "./jukeboxTracks";
+import { MusicActivity } from "./musicActivity";
 import { CookieNotice } from "./CookieNotice";
 import { Administration } from "./Administration";
 import { EmojiReactionSettings, LocalBotSocial } from "./OnlineSocial";
@@ -8,10 +11,12 @@ import { SOUND_THEMES, resolveSoundTheme, boardSoundAsset, soundPreviewAsset, ty
 import { BOSS_NAMES, resolveBossCharacter, bossPortrait as portraitFor, bossThumbnail } from "./bossArtwork";
 import {
   EMPTY_PROGRESS, LEGACY_STAGE_TO_RUNG, normalizeProgress, mergeProgress,
-  hasProgress, applyResult, ladderClears, type Progress, type PendingResult,
+  hasProgress, applyResult, ladderClears, learningProgressKeys, type Progress, type PendingResult,
 } from "./progress";
 import {
   useEffect,
+  useCallback,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,7 +25,7 @@ import {
   Suspense,
   type CSSProperties,
 } from "react";
-import { Chess, freestyleFen, type PlayMode, type Color, type Square } from "./chess";
+import { Chess, freestyleFen, type Move, type PlayMode, type Color, type Square } from "./chess";
 import {
   type Session,
   type User,
@@ -54,6 +59,7 @@ import { BoardAnnotations } from "./BoardAnnotations";
 import { GameReview } from "./GameReview";
 import { OnlinePlay } from "./OnlinePlay";
 const LearnOpenings = lazy(() => import("./LearnOpenings"));
+const ChessLessons = lazy(() => import("./ChessLessonsPage"));
 const GambitTraining = lazy(() => import("./GambitTraining"));
 import { ArenaHome } from "./ArenaHome";
 import { LaserDuel } from "./LaserDuel";
@@ -62,12 +68,13 @@ import { ScreenFit } from "./ScreenFit";
 import { PagedItems } from "./PagedItems";
 import { HumanElo } from "./HumanElo";
 import { HistoryPage } from "./HistoryPage";
-import { MatchHistory, MatchResult } from "./MatchHistory";
+import { MatchHistory, MatchResult, archivedMatchType, historyGameType } from "./MatchHistory";
 import { SignupDisclaimer } from "./SignupDisclaimer";
+import { LegalPage, publicDocumentPath } from "./LegalPages";
 import { EmailAuth } from "./EmailAuth";
 import "./topNavigation.css";
 import { SignupPlans, readSignupPlan, PENDING_SIGNUP_PLAN_KEY, type SignupPlan } from "./SignupPlans";
-import { requestStockfishMove, bossStrengthDescription } from "./stockfish";
+import { requestStockfishMove, bossStrengthDescription, STOCKFISH_ELO_RANGE } from "./stockfish";
 import { type ArchivedMatch } from "./matchArchive";
 import { supabase, supabaseConfiguration } from "./supabase";
 import { useMatchHistory } from "./useMatchHistory";
@@ -299,6 +306,12 @@ const BOSS_EXCUSES = [
   "I was testing whether you knew how to capture.",
   "My piece wandered off. It does that sometimes.",
   "A tactical retreat! ...In the wrong direction.",
+];
+const BOSS_GUIDANCE_COMPLAINTS = [
+  "Stockfish? That's cheating!",
+  "It's not fair! I only have one brain.",
+  "Still taking hints? Play me yourself!",
+  "Hey! This was supposed to be a fair fight.",
 ];
 
 const STORAGE_KEY = "neon-knights-progress-v1";
@@ -581,7 +594,6 @@ function boardSoundForMove(move: {
 
 let audioContext: AudioContext | null = null;
 let arcadeSfxVolume = 0.85;
-let arcadeMusicVolume = 0.7;
 
 function readVolume(key: string, fallback: number) {
   try {
@@ -702,9 +714,6 @@ function playArcadeSound(kind: ArcadeSound, enabled: boolean) {
   }
 }
 
-const startArcadeMusic = arcadeJukebox.start;
-const stopArcadeMusic = arcadeJukebox.stop;
-
 function resultFor(
   game: Chess,
   bossColor: PieceColor,
@@ -715,9 +724,14 @@ function resultFor(
 }
 
 function readPageRoute() {
+  const documentName = publicDocumentPath(window.location.pathname);
+  if (documentName) return documentName;
   const route = window.location.hash.slice(1);
   // Retired games and historic archive links return to the human-play home.
-  return /^(home|roster|battle|openings|gambits|history|settings|statistics|administration)$/.test(route) || /^(review|result)(\/[^/]+)?$/.test(route) || /^online(?:\/(?:review\/)?[\w-]+|\/new\/(?:3|5|10|15)(?:\/(?:standard|freestyle))?)?$/.test(route)
+  return /^(home|roster|battle|gambits|history|settings|statistics|administration)$/.test(route) ||
+    (route.startsWith("history/") && !!historyGameType(route.slice("history/".length))) ||
+    /^(openings|lessons)(?:\/[\w-]+)?$/.test(route) || /^(review|result)(\/[^/]+)?$/.test(route) ||
+    /^online(?:\/[\w-]+|\/review\/[\w-]+(?:\/history)?|\/new\/(?:3|5|10|15)(?:\/(?:standard|freestyle))?)?$/.test(route)
     ? route
     : "home";
 }
@@ -840,6 +854,16 @@ function App() {
       setLoadingPieceStyle(false);
     }
   }
+  const [showTargets, setShowTargets] = useState(() => {
+    try { return localStorage.getItem("arcade-show-targets") !== "off"; }
+    catch { return true; }
+  });
+  const targetToggle = <label><input type="checkbox" checked={showTargets} onChange={event => {
+    const enabled = event.target.checked;
+    setShowTargets(enabled);
+    try { localStorage.setItem("arcade-show-targets", enabled ? "on" : "off"); }
+    catch { /* Keep the session preference when storage is unavailable. */ }
+  }} /> Show legal moves</label>;
   const [boardPaletteId, setBoardPaletteId] = useState<BoardPaletteId>(() =>
     readBoardPalette(),
   );
@@ -851,6 +875,7 @@ function App() {
   const [boardWidth, setBoardWidth] = useState<number | undefined>(readBoardSize);
   const [route, setRoute] = useState(readPageRoute);
   const screen = route.split("/")[0];
+  const selectedHistoryType = screen === "history" ? historyGameType(route.split("/")[1]) : undefined;
   const [homeRefreshToken, setHomeRefreshToken] = useState(0);
   const [homeRefreshing, setHomeRefreshing] = useState(false);
   const homeRefreshBusy = useRef(false);
@@ -860,10 +885,26 @@ function App() {
   const matchStarted = useRef(savedMatch?.startedAt ?? history.find((item) => item.id === savedMatch?.id)?.startedAt ?? new Date().toISOString());
   const matchSaveFailed = useRef(false);
   const isReviewPage = screen === "review" || (screen === "online" && route.split("/")[1] === "review");
-  const activeMusicTrack: MusicTrack = (screen === "battle") || (screen === "online" && !!route.split("/")[1] && !route.startsWith("online/review/")) ? "battle" : screen === "roster" ? "roster" : "home";
-  const musicTrackRef = useRef(activeMusicTrack); musicTrackRef.current = activeMusicTrack;
+  const [musicCue, setMusicCue] = useState<(MusicCue & { route: string }) | null>(null);
+  const [musicPauses, setMusicPauses] = useState<ReadonlySet<symbol>>(() => new Set());
+  const updateMusicPause = useCallback((key: symbol, active: boolean) => {
+    setMusicPauses(previous => {
+      if (previous.has(key) === active) return previous;
+      const next = new Set(previous);
+      if (active) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, []);
+  const musicReady = useRef(false);
   const jukeboxTitle = useSyncExternalStore(arcadeJukebox.subscribe, arcadeJukebox.getTitle);
-  function setScreen(page: string) { window.location.hash = page; setRoute(page); }
+  function setScreen(page: string) {
+    if (publicDocumentPath(window.location.pathname)) {
+      window.location.assign("/#" + page);
+      return;
+    }
+    window.location.hash = page;
+    setRoute(page);
+  }
   useEffect(() => {
     const change = () => setRoute(readPageRoute());
     window.addEventListener("hashchange", change);
@@ -880,6 +921,22 @@ function App() {
   });
   const activeMode = useRef(playMode);
   activeMode.current = playMode;
+  const resultMode = screen === "result" && selectedMatch
+    ? selectedMatch.pgn.includes('[Variant "Chess960"]') ? "freestyle" : "standard"
+    : playMode;
+  const activeMusicTrack: MusicTrack = screen === "roster" || screen === "result"
+    ? resultMode === "freestyle" ? "freestyle" : "roster"
+    : screen === "online" || screen === "openings" || screen === "gambits" ? screen : "home";
+  const quiet = screen === "battle" || isReviewPage || musicPauses.size > 0;
+  const currentCue = musicCue?.route === route ? musicCue : undefined;
+  const musicState = useRef({ activeMusicTrack, quiet, musicEnabled, currentCue });
+  musicState.current = { activeMusicTrack, quiet, musicEnabled, currentCue };
+
+  function cueResult(result: "win" | "loss", resultRoute: string, online = false) {
+    if (musicEnabled && !document.hidden) {
+      setMusicCue({ id: resultRoute, route: resultRoute, track: online ? result === "win" ? "online-win" : "online-loss" : result });
+    }
+  }
   useEffect(() => {
     try { localStorage.setItem("arcade-chess-ladder-mode", playMode); } catch { /* Keep the selected ladder in memory. */ }
   }, [playMode]);
@@ -911,6 +968,8 @@ function App() {
   const [thinking, setThinking] = useState(false);
   const [engineError, setEngineError] = useState("");
   const [engineRetry, setEngineRetry] = useState(0);
+  const [guidanceStartPly, setGuidanceStartPly] = useState<number | null>(null);
+  const [guidanceResult, setGuidanceResult] = useState<{ game: Chess; move: Move | null } | null>(null);
   const [resigned, setResigned] = useState(false);
   const [debugMatch, setDebugMatch] = useState(savedMatch ? savedMatch.debug === true : debugMode);
   const [debugCheckmate, setDebugCheckmate] = useState(false);
@@ -960,8 +1019,9 @@ function App() {
     !resigned;
   const plannedBoard = useMemo(() => premoveBoard(game, promotionMove?.queued ? [promotionMove, ...premoves] : premoves, playerColor), [game, premoves, promotionMove, playerColor]);
   const queuingPremove = premoveTurn || premoves.length > 0;
-  const boardFiles = playerColor === "w" ? FILES : [...FILES].reverse();
-  const boardRanks = playerColor === "w" ? RANKS : [...RANKS].reverse();
+  const {view, flip} = useBoardView(playerColor);
+  const boardFiles = view === "w" ? FILES : [...FILES].reverse();
+  const boardRanks = view === "w" ? RANKS : [...RANKS].reverse();
   const capturedByColor = useMemo(() => {
     const counts: Record<PieceColor, Record<MedievalPieceType, number>> = {
       w: { p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 },
@@ -1005,6 +1065,31 @@ function App() {
       : game.moves({ square: selectedSquare, verbose: true }).map(move => move.to);
   }, [game, plannedBoard, queuingPremove, reviewing, selectedSquare]);
   const currentResult = useMemo(() => debugCheckmate ? "win" : resigned ? "loss" : resultFor(game, boss.chessColor), [debugCheckmate, resigned, game, boss.chessColor]);
+  const canGuide = screen === "battle" && guidanceStartPly !== null && !currentResult &&
+    !reviewing && !thinking && !queuingPremove && !promotionMove?.queued && game.turn() === playerColor;
+  const currentGuidance = canGuide && guidanceResult?.game === game ? guidanceResult : null;
+  const suggestedMove = currentGuidance?.move ?? undefined;
+  const guidanceComplaint = guidanceStartPly === null || currentResult ? null :
+    BOSS_GUIDANCE_COMPLAINTS[(Math.floor((moveHistory.length - guidanceStartPly) / 2) + tauntIndex) % BOSS_GUIDANCE_COMPLAINTS.length];
+  const displayedOpponentLine = guidanceComplaint ? { label: "PROTEST", text: guidanceComplaint } : opponentLine;
+
+  useEffect(() => {
+    if (!canGuide || guidanceResult?.game === game) return;
+    const controller = new AbortController();
+    async function findSuggestedMove() {
+      try {
+        const result = await requestStockfishMove(game.fen(), game.pgn(), STOCKFISH_ELO_RANGE.max, controller.signal, undefined, { fullStrength: true });
+        if (!controller.signal.aborted) {
+          setGuidanceResult({ game, move: result ? new Chess(game.fen()).move(result) : null });
+        }
+      } catch {
+        if (!controller.signal.aborted) setGuidanceResult({ game, move: null });
+      }
+    }
+    void findSuggestedMove();
+    return () => controller.abort();
+  }, [canGuide, game, guidanceResult]);
+
   // Save both sides' moves, including positions where the bot still needs to play.
   useEffect(() => {
     if (screen === "battle" && !currentResult) persistCurrentMatch();
@@ -1014,7 +1099,7 @@ function App() {
       ? "lost"
       : currentResult === "loss"
         ? "won"
-        : opponentMood === "angry"
+        : guidanceComplaint || opponentMood === "angry"
           ? "angry"
           : opponentMood === "happy"
             ? "taunting"
@@ -1032,7 +1117,11 @@ function App() {
       const next = [{ ...record, playerName: existing?.playerName ?? record.playerName }, ...previous.filter((item) => item.id !== record.id)];
       return next;
     });
-    if (currentResult) setScreen(`result/${record.id}`);
+    if (currentResult) {
+      const resultRoute = `result/${record.id}`;
+      if (currentResult !== "draw") cueResult(currentResult, resultRoute);
+      setScreen(resultRoute);
+    }
   }, [pgn, currentResult, screen, bossIndex, debugMatch, setHistory]);
   const progress = user ? (accountProgress ?? EMPTY_PROGRESS) : guestProgress;
   const clearedBosses = ladderClears(progress, playMode);
@@ -1113,8 +1202,7 @@ function App() {
   }, [musicEnabled]);
 
   useEffect(() => {
-    arcadeMusicVolume = musicVolume / 100;
-    arcadeJukebox.setVolume(arcadeMusicVolume);
+    arcadeJukebox.setVolume(musicVolume / 100);
     try {
       localStorage.setItem(MUSIC_VOLUME_KEY, String(musicVolume));
     } catch {
@@ -1148,36 +1236,29 @@ function App() {
   }, [boardWidth]);
 
 
+  const refreshMusic = useCallback(() => {
+    const state = musicState.current;
+    if (!state.musicEnabled || state.quiet || !musicReady.current || document.hidden) arcadeJukebox.stop();
+    else arcadeJukebox.start(state.activeMusicTrack, state.currentCue);
+  }, []);
+
   useEffect(() => {
-    if (!musicEnabled) {
-      stopArcadeMusic();
-      return;
-    }
-
-    const startMusicAfterInteraction = () => {
-      if (!document.hidden) startArcadeMusic(musicTrackRef.current);
-    };
-    const handleVisibilityChange = () => {
-      if (document.hidden) stopArcadeMusic();
-      else startMusicAfterInteraction();
-    };
-
-    window.addEventListener("pointerdown", startMusicAfterInteraction);
-    window.addEventListener("keydown", startMusicAfterInteraction);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const unlockMusic = () => { musicReady.current = true; refreshMusic(); };
+    window.addEventListener("pointerdown", unlockMusic);
+    window.addEventListener("keydown", unlockMusic);
+    document.addEventListener("visibilitychange", refreshMusic);
     return () => {
-      window.removeEventListener("pointerdown", startMusicAfterInteraction);
-      window.removeEventListener("keydown", startMusicAfterInteraction);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      stopArcadeMusic();
+      window.removeEventListener("pointerdown", unlockMusic);
+      window.removeEventListener("keydown", unlockMusic);
+      document.removeEventListener("visibilitychange", refreshMusic);
+      arcadeJukebox.stop();
     };
-  }, [musicEnabled]);
+  }, [refreshMusic]);
 
+  useLayoutEffect(refreshMusic, [refreshMusic, activeMusicTrack, musicEnabled, quiet, currentCue]);
   useEffect(() => {
-    if (musicEnabled && arcadeJukebox.isPlaying() && !document.hidden) {
-      startArcadeMusic(activeMusicTrack);
-    }
-  }, [activeMusicTrack, musicEnabled]);
+    if (musicCue && musicCue.route !== route) setMusicCue(null);
+  }, [route, musicCue]);
 
   useEffect(() => {
     const dialog = authOpen
@@ -1643,13 +1724,9 @@ function App() {
   }
 
   function toggleMusic() {
-    if (musicEnabled) {
-      stopArcadeMusic();
-      setMusicEnabled(false);
-    } else {
-      startArcadeMusic(activeMusicTrack);
-      setMusicEnabled(true);
-    }
+    musicReady.current = true;
+    if (musicEnabled) { arcadeJukebox.stop(); setMusicCue(null); }
+    setMusicEnabled(!musicEnabled);
   }
 
   function tauntBoss() {
@@ -1827,6 +1904,8 @@ function App() {
       return;
     }
     setReviewPly(null);
+    setGuidanceStartPly(null);
+    setGuidanceResult(null);
     matchId.current = match.id ?? crypto.randomUUID();
     matchStarted.current = match.startedAt ?? history.find((item) => item.id === matchId.current)?.startedAt ?? new Date().toISOString();
     const restored = restoreGame(match.pgn);
@@ -1886,6 +1965,8 @@ function App() {
 
   function newGame(index = bossIndex) {
     setReviewPly(null);
+    setGuidanceStartPly(null);
+    setGuidanceResult(null);
     matchId.current = crypto.randomUUID();
     matchStarted.current = new Date().toISOString();
     if (savedMatch?.bossIndex === index) clearSavedMatch(index);
@@ -1961,7 +2042,12 @@ function App() {
     invalidateHomeData(owner);
     try {
       forgetHistory(owner);
-      for (const key of [`${ACCOUNT_STORAGE_PREFIX}${owner}`, pendingStorageKey(owner), guestMergeStorageKey(owner), `${SAVED_MATCH_KEY}:${owner}`, `arcade-astroid-solver-v1:${owner}`, `arcade-starship-v1:${owner}`, `arcade-pinball-v1:${owner}`, `arcade-pinball-v1:${owner}:name`, PENDING_SIGNUP_PLAN_KEY]) {
+      for (const key of [
+        `${ACCOUNT_STORAGE_PREFIX}${owner}`, pendingStorageKey(owner), guestMergeStorageKey(owner), `${SAVED_MATCH_KEY}:${owner}`,
+        ...Object.values(learningProgressKeys).map(storageKey => storageKey(owner)),
+        `arcade-astroid-solver-v1:${owner}`, `arcade-starship-v1:${owner}`, `arcade-pinball-v1:${owner}`,
+        `arcade-pinball-v1:${owner}:name`, PENDING_SIGNUP_PLAN_KEY,
+      ]) {
         localStorage.removeItem(key);
       }
     } catch { /* Server deletion succeeded even if browser storage is unavailable. */ }
@@ -2012,25 +2098,38 @@ function App() {
   const battleAppearance = <div className="battle-appearance-controls">
     <MoveAnimationSetting />
     <label className="battle-piece-choice">Piece set<BishopPreview theme={pieceTheme} /><select aria-label="Battle piece set" value={pieceTheme} disabled={loadingPieceStyle} onChange={event => void changePieceStyle(event.target.value as PieceStyle)}>{PIECE_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
-    <label>Board colors<select aria-label="Battle board colors" value={boardPaletteId} onChange={event => setBoardPaletteId(event.target.value as BoardPaletteId)}>{BOARD_PALETTES.map(palette => <option key={palette.id} value={palette.id}>{palette.label}</option>)}</select></label>
+    {targetToggle}<label>Board colors<select aria-label="Battle board colors" value={boardPaletteId} onChange={event => setBoardPaletteId(event.target.value as BoardPaletteId)}>{BOARD_PALETTES.map(palette => <option key={palette.id} value={palette.id}>{palette.label}</option>)}</select></label>
     <label>Sound theme<select aria-label="Battle sound theme" value={soundTheme} onChange={event => chooseSoundTheme(event.target.value as SoundTheme)}>{SOUND_THEMES.map(theme => <option key={theme.id} value={theme.id}>{theme.name}</option>)}</select></label>
 
   </div>;
 
-  if (user && administration?.restriction) {
+  const accountDeletion = <section className="account-delete-section" aria-labelledby="account-delete-title">
+    <h3 id="account-delete-title">Delete account</h3>
+    <p>This permanently deletes your account and progress and ends any live match. Other players’ match records will show “Deleted user.”</p>
+    {deleteAccountError && <p role="alert">{deleteAccountError}</p>}
+    <button className="social-button account-delete-button" disabled={deletingAccount} onClick={() => void deleteAccount()}>
+      {deletingAccount ? "Deleting account…" : "Delete my account"}
+    </button>
+  </section>;
+
+  const legalPage = screen === "privacy" || screen === "terms" ? screen : undefined;
+  if (user && administration?.restriction && !legalPage) {
     const restriction = administration.restriction;
-    return <div className="app-shell"><main className="administration-page" aria-labelledby="account-restriction-title">
+    return <div className="app-shell account-restriction-page"><main className="administration-page" aria-labelledby="account-restriction-title">
       <h1 id="account-restriction-title">Account {restriction.status}</h1>
       {restriction.reason && <p>{restriction.reason}</p>}
       {restriction.until && <p>Suspended until {new Date(restriction.until).toLocaleString()}. Access resumes automatically after this time.</p>}
       <p>Signed-in play, chat and saved account data are unavailable while this restriction is active.</p>
-      <button onClick={() => window.location.reload()}>Check access again</button>{" "}<button onClick={() => void signOut()}>Sign out</button>
+      <button disabled={deletingAccount} onClick={() => window.location.reload()}>Check access again</button>{" "}
+      <button disabled={deletingAccount} onClick={() => void signOut()}>Sign out</button>
+      {accountDeletion}
     </main></div>;
   }
 
   return (
+    <MusicActivity.Provider value={updateMusicPause}>
     <div
-      data-screen={screen}
+      data-screen={screen} data-show-targets={showTargets}
       className={`app-shell ${screen === "battle" ? "app-shell-battle" : ""} ${
         ((screen === "review" || screen === "result") && selectedMatch
           ? selectedMatch.pgn.includes('[Variant "Chess960"]')
@@ -2058,7 +2157,7 @@ function App() {
         <a
           id="navigation-brand"
           className="brand"
-          href="#home"
+          href={legalPage ? "/#home" : "#home"}
           aria-label="Arcade Gambit home"
         >
           <img
@@ -2088,7 +2187,7 @@ function App() {
             aria-pressed={musicEnabled}
             onClick={toggleMusic}
             aria-label={musicEnabled ? "Mute music" : "Enable music"}
-            title={musicEnabled ? `Music on${jukeboxTitle ? ` · ${jukeboxTitle}` : ""}` : "Music off"}
+            title={musicEnabled ? quiet ? "Music paused during play" : `Music on${jukeboxTitle ? ` · ${jukeboxTitle}` : ""}` : "Music off"}
           >
             <Music2 size={17} />
             <span>MUSIC {musicEnabled ? "ON" : "OFF"}</span>
@@ -2123,14 +2222,26 @@ function App() {
         </div>
       </header>
 
-      <main id="top" className={screen === "home" ? "home-main" : isReviewPage ? "review-main" : screen === "online" ? "online-main" : undefined}>
-        <ScreenFit key={screen} scrollable={screen === "home"}>
-        {screen === "openings" && <Suspense fallback={<p>Loading opening lessons…</p>}><LearnOpenings key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onClose={() => setScreen("home")} /></Suspense>}
-        {screen === "gambits" && <Suspense fallback={<p>Opening the Gambit Academy…</p>}><GambitTraining key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onClose={() => setScreen("home")} /></Suspense>}
+      <main id="top" className={legalPage ? "public-legal-main" : screen === "home" ? "home-main" : isReviewPage ? "review-main" : screen === "online" ? "online-main" : undefined}>
+        <ScreenFit key={screen} scrollable={screen === "home" || !!legalPage}>
+        {legalPage && <LegalPage documentName={legalPage} />}
+        {screen === "lessons" && <Suspense fallback={<p>Loading Chess Lessons…</p>}>
+          <ChessLessons key={user?.id ?? "guest"} accountId={user?.id ?? "guest"}
+            lessonId={route.split("/")[1]} navigate={setScreen}
+            theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark}
+            onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} />
+        </Suspense>}
+        {screen === "openings" && <Suspense fallback={<p>Loading opening lessons…</p>}>
+          <LearnOpenings key={user?.id ?? "guest"} accountId={user?.id ?? "guest"}
+            lessonId={route.split("/")[1]} navigate={setScreen}
+            theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark}
+            onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} />
+        </Suspense>}
+        {screen === "gambits" && <Suspense fallback={<p>Opening the Gambit Academy…</p>}><GambitTraining onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} key={user?.id ?? "guest"} accountId={user?.id ?? "guest"} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onClose={() => setScreen("home")} /></Suspense>}
 
 
         {(screen === "statistics" || screen === "administration") && <Administration key={user?.id ?? "guest"} userId={user?.id} role={administrationRole} />}
-        {screen === "online" && (user && supabase ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review"><h2>Play against human</h2><p>Sign in to find an opponent and save your online rating.</p><button onClick={() => setAuthOpen(true)}>Log in</button><button onClick={() => setScreen("home")}>Back to home</button></section>)}
+        {screen === "online" && (user && supabase ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMusicResult={(result) => cueResult(result, route, true)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review"><h2>Play against human</h2><p>Sign in to find an opponent and save your online rating.</p><button onClick={() => setAuthOpen(true)}>Log in</button><button onClick={() => setScreen("home")}>Back to home</button></section>)}
         {screen === "settings" && (
           <section className="settings-page" aria-labelledby="settings-title">
             <div className="settings-page-heading">
@@ -2161,7 +2272,7 @@ function App() {
               </section>
 
               <section className="settings-card" aria-label="Board themes" data-settings-section="board">
-                <h2>Board colors</h2>
+                <h2>Board colors</h2>{targetToggle}
 
                 <div className="board-palette-options" role="group" aria-label="Choose a board color layout">
                   <PagedItems pageSize={12} mobilePageSize={6} label="Board palettes">{BOARD_PALETTES.map((palette) => (
@@ -2194,9 +2305,9 @@ function App() {
                 <label className="settings-range-label settings-volume-label" htmlFor="settings-music-volume"><span>MUSIC VOLUME</span><strong>{musicVolume}%</strong></label>
                 <input id="settings-music-volume" className="settings-range" type="range" min="0" max="100" step="1" value={musicVolume} aria-label="Music volume" onChange={(event) => setMusicVolume(Number(event.currentTarget.value))} />
                 <div className="jukebox-now-playing">
-                  <p>Smooth sessions · 6 original instrumentals<br /><strong>{jukeboxTitle || "Turn music on to start the jukebox"}</strong></p>
+                  <p>Original arcade instrumentals<br /><strong>{musicEnabled ? jukeboxTitle || "Ready to play" : "Turn music on to start the jukebox"}</strong></p>
                   <button type="button" disabled={!musicEnabled} onClick={() => arcadeJukebox.next(activeMusicTrack)}>Next song</button>
-                  <small>Songs change automatically when they finish. Each area has its own pair of tracks.</small>
+                  <small>Music pauses during games, lessons and analysis. Win and loss cues use this volume.</small>
                 </div>
                 <button className="settings-toggle" type="button" aria-pressed={soundEnabled} onClick={() => setSoundEnabled((value) => !value)}>
                   <span>{soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />} Sound effects</span><b>{soundEnabled ? "ON" : "OFF"}</b>
@@ -2245,14 +2356,16 @@ function App() {
         {historyError && <p role="alert">Game history could not be saved on this device. Keep this page open to retain your review.</p>}
         {user && historyCloudError && <p className="review-note" role="status">Game history is saved on this device. Use Refresh saved data on home to retry cloud sync.</p>}
         </>}
-        {screen === "history" && <HistoryPage navigate={setScreen}>
-        {screen === "history" && <MatchHistory key={`history:${user?.id ?? "guest"}`} matches={history} refreshToken={homeRefreshToken} onRefresh={() => void refreshSavedData()} refreshing={homeRefreshing} userId={user?.id} onOnline={setScreen} onReview={(id) => setScreen(`review/${id}`)} onResume={(match) => resumeSavedMatch({ ...match, tauntIndex: 0 })} />}
-        {screen === "history" && user && historyHasMore && <button type="button" disabled={historySyncing || homeRefreshing} onClick={() => void loadOlderHistory()}>Load older boss games</button>}
-        {screen === "history" && user && historyPending > 0 && <p className="review-note">{historyPending} local saves awaiting cloud verification. Refresh saved data syncs up to 5 at a time.</p>}
+        {screen === "history" && <HistoryPage showingGames={!!selectedHistoryType} navigate={setScreen}>
+          <MatchHistory key={user?.id ?? "guest"} type={selectedHistoryType} matches={history} refreshToken={homeRefreshToken}
+            onRefresh={() => void refreshSavedData()} refreshing={homeRefreshing} userId={user?.id}
+            navigate={setScreen} onResume={(match) => resumeSavedMatch({ ...match, tauntIndex: 0 })}
+            bossLoading={!!user && historySyncing} onLoadOlderBossGames={user && historyHasMore ? () => void loadOlderHistory() : undefined} />
+          {user && historyPending > 0 && <p className="review-note">{historyPending} local saves awaiting cloud verification. Refresh saved data syncs up to 5 at a time.</p>}
         </HistoryPage>}
         {(screen === "result" || screen === "review") && (selectedMatch ? (
           screen === "result" ? <MatchResult match={selectedMatch} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} onReview={() => setScreen(`review/${selectedMatch.id}`)} onHome={() => setScreen("home")} /> :
-          <GameReview key={selectedMatch.id} opponent={selectedMatch.opponent} opponentElo={selectedMatch.elo} playerName={selectedMatch.playerName ?? "Player"} pgn={selectedMatch.pgn} moveTimesMs={selectedMatch.moveTimesMs} timingSource="device" theme={pieceTheme} color={selectedMatch.color} light={boardPalette.light} dark={boardPalette.dark} closeLabel="Back to game history" onClose={() => setScreen("history")}
+          <GameReview key={selectedMatch.id} opponent={selectedMatch.opponent} opponentElo={selectedMatch.elo} playerName={selectedMatch.playerName ?? "Player"} pgn={selectedMatch.pgn} moveTimesMs={selectedMatch.moveTimesMs} timingSource="device" theme={pieceTheme} color={selectedMatch.color} light={boardPalette.light} dark={boardPalette.dark} closeLabel="Back to game history" onClose={() => setScreen(`history/${archivedMatchType(selectedMatch)}`)}
             onMoveSound={(move, position) => playBoardSound(boardSoundForMove(move, position, selectedMatch.color), soundEnabled, soundTheme)} />
         ) : <section className="game-review"><h2>Game not found</h2><p>This game is not available in your history.</p><button onClick={() => setScreen("home")}>Back to home</button></section>)}
         {(screen === "roster" || screen === "battle") && (
@@ -2446,7 +2559,7 @@ function App() {
                               />
                             ) : (
                               <span>
-                                {opponentMood === "angry"
+                                {bossExpression === "angry"
                                   ? "😠"
                                   : opponentMood === "happy"
                                     ? "😄"
@@ -2465,14 +2578,14 @@ function App() {
                             {engineError && <div role="alert"><p>{engineError}</p><button type="button" onClick={() => setEngineRetry(retry => retry + 1)}>Retry engine</button></div>}
                           </div>
                         </div>
-                        {opponentLine && (
-                          <div className="quip-box" aria-live="polite">
+                        {displayedOpponentLine && (
+                          <div className={`quip-box${guidanceComplaint ? " boss-guidance-complaint" : ""}`} aria-live="polite">
                             <span className="quip-mark">“</span>
                             <div>
                               <span className="quip-label">
-                                {opponentLine.label}
+                                {displayedOpponentLine.label}
                               </span>
-                              <p>{opponentLine.text}</p>
+                              <p>{displayedOpponentLine.text}</p>
                             </div>
                           </div>
                         )}
@@ -2516,14 +2629,14 @@ function App() {
                     {game.mode === "freestyle" && <p className="freestyle-notice">FREESTYLE · CHESS960 — To castle, move your king onto your rook.</p>}
                     <div className="cabinet-body">
                       <div className="board-stage">
-                        <ChessBoardFrame color={playerColor} light={boardPalette.light} dark={boardPalette.dark} width={boardWidth} loading={loadingPieceStyle} onResize={setBoardWidth}>
+                        <ChessBoardFrame color={view} light={boardPalette.light} dark={boardPalette.dark} width={boardWidth} loading={loadingPieceStyle} onResize={setBoardWidth}>
                             <div
                               className="chessboard"
                               role="group"
                               onKeyDown={event => { if (event.key === "Escape") { setPremoves([]); setSelectedSquare(null); setPromotionMove(null); } }}
                               aria-label={`Chess board. ${reviewing ? `Reviewing after move ${Math.ceil(reviewPly / 2)} ${viewedMove?.san}.` : `You are playing as ${playerColor === "w" ? "white" : "black"}.`}`}
                             >
-                              <BoardAnnotations color={playerColor} positionKey={`${matchId.current}:${viewedGame.fen()}`} onCancelPremoves={() => { setPremoves([]); setSelectedSquare(null); setPromotionMove(null); }} />
+                              <BoardAnnotations color={view} positionKey={`${matchId.current}:${viewedGame.fen()}`} suggestion={suggestedMove} onCancelPremoves={() => { setPremoves([]); setSelectedSquare(null); setPromotionMove(null); }} />
                               {boardRanks.map((rank) =>
                                 boardFiles.map((file) => {
                                   const square = `${file}${rank}` as Square;
@@ -2632,6 +2745,18 @@ function App() {
                           </span>
                         </div>
                       </section>
+                      <div className="battle-guidance">
+                        <button type="button" aria-pressed={guidanceStartPly !== null} disabled={Boolean(currentResult)} onClick={() => {
+                          setGuidanceResult(null);
+                          setGuidanceStartPly(guidanceStartPly === null ? moveHistory.length : null);
+                        }}>Move guidance</button>
+                        <span role="status">{guidanceStartPly !== null && (
+                          suggestedMove ? <><strong>Best move</strong> {suggestedMove.san} · {suggestedMove.from} → {suggestedMove.to}</> :
+                            reviewing ? "Guidance paused in review" :
+                            !canGuide ? "Waiting for your turn" :
+                            currentGuidance ? "Guidance unavailable" : "Finding best move…"
+                        )}</span>
+                      </div>
                       <PremoveControl moves={premoves} onCancel={()=>{setPremoves([]);setSelectedSquare(null);setPromotionMove(null);}}/>
                       <div
                         className="captured-army"
@@ -2711,7 +2836,7 @@ function App() {
                         })}
                       </div>
                       <div className="side-divider">
-                        <span>MOVE HISTORY</span>
+                        <span>MOVE HISTORY</span>{flip}
                         <i />
                       </div>
                       {reviewing && (
@@ -2774,6 +2899,10 @@ function App() {
       {screen === "home" && <LaserDuel />}
       <footer className="site-footer">
         <span>Arcade Gambit</span>
+        <nav className="legal-links" aria-label="Legal">
+          <a href="/privacy" aria-current={screen === "privacy" ? "page" : undefined}>Privacy Policy</a>
+          <a href="/terms" aria-current={screen === "terms" ? "page" : undefined}>Terms of Use</a>
+        </nav>
         <CookieNotice resetRequest={cookieNoticeReset} />
         <span className="footer-right">© {new Date().getFullYear()}</span>
       </footer>
@@ -2873,14 +3002,7 @@ function App() {
                 >
                   <LogIn size={16} /> SIGN OUT
                 </button>
-                <div className="account-delete-section">
-                  <h3>Delete account</h3>
-                  <p>All your user data and progress will be permanently deleted and cannot be recovered or recreated later. Other players will see “Deleted user” in their match history. Any live match will end. This cannot be undone.</p>
-                  {deleteAccountError && <p role="alert">{deleteAccountError}</p>}
-                  <button className="social-button account-delete-button" disabled={deletingAccount} onClick={() => void deleteAccount()}>
-                    {deletingAccount ? "DELETING ACCOUNT…" : "DELETE MY ACCOUNT"}
-                  </button>
-                </div>
+                {accountDeletion}
               </>
             ) : (
               <>
@@ -3018,6 +3140,7 @@ function App() {
         </div>
       )}
     </div>
+    </MusicActivity.Provider>
   );
 }
 

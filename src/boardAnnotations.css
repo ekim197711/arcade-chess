@@ -3,3 +3,14 @@
 .board-annotations marker path { fill: currentColor; }
 .board-thought-arrow { opacity: .45; }
 .board-arrow-preview { opacity: .25; }
+.board-guidance-arrow { color: var(--board-guide-fill); }
+g.board-guidance-arrow { opacity: .85; filter: drop-shadow(0 0 .025px #2d1752); }
+.live-history { display:flex; flex-wrap:wrap; gap:4px; margin-block:5px }
+.live-history strong { flex-basis:100%; font-size:12px }
+.app-shell :is(.live-history button,button.flip-board,.online-moves li button,.gambit-history button) { padding:4px 7px; font-size:12px; min-height:28px; width:auto }
+.app-shell :is(.online-moves,.gambit-history) button[aria-current=true] { outline:2px solid currentColor; outline-offset:-2px }
+.board-frame .board-coordinates, .astroid-board-frame :is(.astroid-files,.astroid-ranks) { visibility:hidden }
+.board-annotations .edge-label { font:bold .165px Arial,sans-serif; stroke-width:.015px; paint-order:stroke; }
+.opening-history,.gambit-history { max-height:15vh; overflow:auto; display:flex; flex-wrap:wrap; gap:4px }
+.app-shell .opening-history button { width:auto; padding:4px; font-size:12px }
+.opening-history button[aria-current=true] { text-decoration:underline; font-weight:bold }

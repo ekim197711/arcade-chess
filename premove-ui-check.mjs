@@ -100,6 +100,29 @@ try {
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+  await scenario({ test: async ({ page, board, square, opponent, sent }) => {
+    const labels = board.locator('.edge-label');
+    assert.equal(await labels.count(), 16);
+    assert.equal(await labels.first().textContent(), '8');
+    await page.getByRole('button', {name:'Flip board', exact:true}).click();
+    assert.equal(await board.locator('[data-square]').first().getAttribute('data-square'), 'h1');
+    assert.equal(await labels.first().textContent(), '1');
+    await page.locator('.live-history').getByText('Back').click();
+    assert.equal(await square('e2').getAttribute('data-piece'), 'wp');
+    assert(await square('e2').isDisabled());
+    await opponent('e5');
+    await page.getByText(/Viewing 0 of 2/).waitFor();
+    assert.equal(await square('e7').getAttribute('data-piece'), 'bp');
+    await page.locator('.live-history').getByText('Live').click();
+    assert.equal(await square('e5').getAttribute('data-piece'), 'bp');
+    assert.equal(sent.length, 0);
+    for (const [width,height] of [[1440,900],[1366,720],[390,844]]) {
+      await page.setViewportSize({width,height});
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const box = await board.boundingBox();
+      assert(box.x >= 0 && box.y >= 0 && box.x+box.width <= width+1 && box.y+box.height <= height+1, JSON.stringify(box));
+    }
+  } });
   for (const bot of [false, true]) {
     for (const [fen,from,to,reply] of [
       ['7k/8/4p3/3N4/4P3/8/8/7K b - - 0 1','e4','d5','exd5'],

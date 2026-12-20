@@ -54,5 +54,5 @@ if(!Number.isFinite(Date.parse(published)))throw new Error('Could not verify the
 const deployment={...build,environment:'production',deployedAt:new Date(published).toISOString()};
 writeFileSync(resolve(dist,'deployment.json'),JSON.stringify(deployment,null,2)+'\n');
 aws(['s3','cp',resolve(dist,'deployment.json'),destination+'deployment.json','--content-type','application/json','--cache-control','no-cache','--no-progress']);
-aws(['cloudfront','create-invalidation','--distribution-id',distribution,'--paths','/','/index.html','/build-info.json','/deployment.json','--query','Invalidation.{Id:Id,Status:Status}','--output','json']);
+aws(['cloudfront','create-invalidation','--distribution-id',distribution,'--paths','/','/index.html','/privacy','/privacy/','/terms','/terms/','/build-info.json','/deployment.json','--query','Invalidation.{Id:Id,Status:Status}','--output','json']);
 console.log(`Published v${build.version} (${build.buildId}) at ${deployment.deployedAt}: https://www.arcadegambit.com`);

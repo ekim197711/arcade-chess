@@ -28,3 +28,5 @@
 .app-shell .chessboard .square.square-target:has(.move-capture)::before,
 .app-shell .chessboard .gambit-square.legal[data-capture="true"]::before { width: 80%; }
 .app-shell .chessboard .square.square-premove-target::before { border-color: var(--board-premove-marker); }
+.app-shell[data-show-targets="false"] .chessboard :is(.square.square-target, .gambit-square.legal)::before,
+.app-shell[data-show-targets="false"] .chessboard .astroid-square.legal-target::after { display: none; }

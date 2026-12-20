@@ -61,6 +61,8 @@ try {
   assert.equal((await db.query('select count(*) as n from public.online_seats')).rows[0].n,2);
   await db.exec('drop trigger z_test_failure on auth.users');
 
+  // A signed-in player with a restricted account can still delete it.
+  await db.query("update auth.users set banned_until = now() + interval '1 hour' where id=$1", [me]);
   await db.exec('set role authenticated');
   await db.query('select public.delete_own_account()');
   await db.exec('reset role');

@@ -1,10 +1,57 @@
-﻿import assert from 'node:assert/strict';
-import {createServer} from 'vite';
-import {chromium} from 'file:///C:/Users/mikem/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs';
-const server=await createServer({server:{host:'127.0.0.1',port:0,watch:null}});let browser;
-try{await server.listen();browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:1440,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>{localStorage.setItem('neon-knights-music-v1','off');localStorage.setItem('arcade-gambit-storage-notice-v1','acknowledged');});await page.goto(server.resolvedUrls.local[0]+'#openings');await page.getByRole('button',{name:'Start example game',exact:true}).click();
-const progress=page.getByLabel('Game progress'),speed=page.getByLabel('Autoplay speed');const readStep=async()=>Number((await progress.innerText()).split('/')[0]);assert.equal(await speed.inputValue(),'2');assert.equal(await readStep(),0);await page.waitForTimeout(900);assert.equal(await readStep(),0);await page.waitForFunction(()=>document.querySelector('.opening-controls output').textContent.startsWith('1 /'),{timeout:3000});await page.getByRole('button',{name:'Pause autoplay',exact:true}).click();const paused=await readStep();await page.waitForTimeout(2200);assert.equal(await readStep(),paused);
-await speed.selectOption('0.5');await page.getByRole('button',{name:'Play automatically',exact:true}).click();await page.waitForFunction(value=>Number(document.querySelector('.opening-controls output').textContent.split('/')[0])>value,paused,{timeout:1500});await speed.selectOption('5');const slower=await readStep();await page.waitForTimeout(850);assert.equal(await readStep(),slower,'changing speed cancels the old timer');await page.getByRole('button',{name:'Next move',exact:true}).click();assert(await page.getByRole('button',{name:'Play automatically',exact:true}).isVisible());const manual=await readStep();await speed.selectOption('0.5');await page.waitForTimeout(850);assert.equal(await readStep(),manual);
-const next=page.getByRole('button',{name:'Next move',exact:true});const total=Number((await progress.innerText()).split('/')[1]);while(await readStep()<total-1)await next.click();await page.getByRole('button',{name:'Play automatically',exact:true}).click();await page.getByRole('heading',{name:'Example complete',exact:true}).waitFor();assert(await page.getByRole('button',{name:'Play automatically',exact:true}).isDisabled());assert.equal(await readStep(),total);await page.waitForTimeout(800);assert.equal(await readStep(),total);
-await page.getByLabel('Example game').selectOption('1');await page.getByRole('button',{name:'Start example game',exact:true}).click();assert.equal(await readStep(),0);assert.equal(await speed.inputValue(),'0.5');await page.getByRole('button',{name:'Opening ideas',exact:true}).click();await page.waitForTimeout(800);assert.equal(await progress.count(),0);await page.getByRole('button',{name:'Start example game',exact:true}).click();assert.equal(await readStep(),0);await page.getByRole('button',{name:'Pause autoplay',exact:true}).click();
-for(const [width,height]of [[1440,900],[1024,600],[390,844]]){await page.setViewportSize({width,height});assert(await speed.isVisible());assert(await page.getByRole('button',{name:'Play automatically',exact:true}).isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const box=await page.locator('.review-board').boundingBox();assert(box.width<=width&&box.height<=height);await page.screenshot({path:'.tmp/opening-autoplay-'+width+'.png',fullPage:true});}assert.deepEqual(errors,[]);console.log('PASS two-second autoplay, adjustable speed, pause/resume, manual pause, timer reset, end-of-game stop, game changes and desktop/laptop/mobile layouts.');}finally{await browser?.close();await server.close();}
+import assert from "node:assert/strict";
+import { checkOpenings } from "./opening-ui-fixture.mjs";
+
+await checkOpenings(async page => {
+  const square = name => page.locator(`[data-square="${name}"]`);
+  const button = name => page.getByRole("button", { name, exact: true }).filter({ visible: true });
+  await page.getByRole("searchbox").fill("Italian");
+  await page.locator(".opening-choice").click();
+  await page.locator(".opening-board").waitFor();
+  for (const [width, height] of [[1440, 900], [1024, 600], [390, 844], [360, 667]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    const board = await page.locator(".opening-board").boundingBox();
+    assert(Math.abs(board.height - board.width) < 1);
+    assert.equal(await page.locator(".opening-board [data-square]").count(), 64);
+    assert(await page.evaluate(() =>
+      document.documentElement.scrollWidth <= innerWidth &&
+      [...document.querySelectorAll(".opening-board [data-square]")].every(square => {
+        const { left, top, width, height } = square.getBoundingClientRect();
+        return document.elementFromPoint(left + width/2, top + height/2)?.closest("[data-square]") === square;
+      })));
+    assert.equal(await page.locator(".edge-label").count(), 16);
+  }
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await button("Flip board").click();
+  await square("d2").click();
+  await square("d4").click();
+  await page.getByText(/d4 is legal/).waitFor();
+  assert.equal(await page.locator(".opening-score button").count(), 0);
+  await square("e2").dragTo(square("e4"));
+  await button("e4").waitFor();
+  await square("g1").click();
+  await square("f3").click();
+  await button("Cancel premove").waitFor();
+  await page.keyboard.press("Escape");
+  await button("e5").waitFor();
+  assert.equal(await page.locator(".opening-score button").count(), 2);
+  await square("g1").press("Enter");
+  await square("f3").press("Space");
+  await button("Nf3").waitFor();
+  await square("f1").click();
+  await square("c4").click();
+  await button("Bc4").waitFor();
+  await button("Restart").click();
+  await page.waitForTimeout(1000);
+  assert.equal(await page.locator(".opening-score button").count(), 0);
+  const origin = await square("c1").boundingBox();
+  const target = await square("g5").boundingBox();
+  await page.mouse.move(origin.x + 10, origin.y + 10);
+  await page.mouse.down({button:"right"});
+  await page.mouse.move(target.x + 10, target.y + 10);
+  await page.mouse.up({button:"right"});
+  await page.locator(".board-thought-arrow").waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".board-thought-arrow").count(), 0);
+  console.log("PASS shared board layouts, retry, drag, keyboard, premove cancellation and execution, restart and annotations");
+});

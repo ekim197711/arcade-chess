@@ -1,3 +1,4 @@
+import { useBoardView, useLiveHistory } from "./BoardView";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Chess, type Square, type PlayMode } from "./chess";
 import { supabase, supabaseConfiguration } from "./supabase";
@@ -14,6 +15,7 @@ import { OnlineSocial } from "./OnlineSocial";
 import { clockRemaining, formatClock, reconnectDeadline, predictOnlineMove, predictionWasSaved, ONLINE_TIME_CONTROLS, type OnlineGame, type OnlineProfile, type OnlinePremove, type OnlineMovePrediction } from "./onlineChess";
 import "./online.css";
 import { invalidateHomeData } from "./homeDataCache";
+import { useMusicPause } from "./musicActivity";
 
 type Reply = { game?: OnlineGame | null; profile?: OnlineProfile; queued?: boolean; fallback_at?: string; server_now: string; error?: string; edge_required?: boolean;
   presence?: Pick<OnlineGame,"version"|"white_seen_at"|"black_seen_at"|"white_disconnected_at"|"black_disconnected_at"> & { game_id: string } };
@@ -21,15 +23,17 @@ type Props = {
   userId: string; route: string; navigate: (route: string) => void; theme: PieceStyle; light: string; dark: string;
   appearance: ReactNode; boardWidth?: number; onBoardResize: (width: number | undefined) => void; loadingPieceStyle: boolean;
   onSound: (sound: BoardSound) => void;
+  onMusicResult?: (result: "win" | "loss") => void;
   onMoveSound: (move: ReturnType<Chess["move"]>, position: Chess, side: "w" | "b") => void;
 };
-export function OnlinePlay({ userId, route, navigate, theme, light, dark, appearance, boardWidth, onBoardResize, loadingPieceStyle, onSound, onMoveSound }: Props) {
+export function OnlinePlay({ userId, route, navigate, theme, light, dark, appearance, boardWidth, onBoardResize, loadingPieceStyle, onSound, onMusicResult, onMoveSound }: Props) {
   const boardFrameRef = useRef<HTMLDivElement>(null);
   const parts = route.split("/");
   const reviewing = parts[1] === "review";
   const newMatch = parts[1] === "new";
   const gameId = reviewing ? parts[2] : newMatch ? undefined : parts[1];
   const [game, setGame] = useState<OnlineGame | null>(null);
+  useMusicPause(!reviewing && !!gameId && !game?.result);
   const [profile, setProfile] = useState<OnlineProfile | null>(null);
   const [minutes, setMinutes] = useState(newMatch && ONLINE_TIME_CONTROLS.some(time => time === Number(parts[2])) ? Number(parts[2]) : 5);
   const [mode, setMode] = useState<PlayMode>(newMatch && parts[3] === "freestyle" ? "freestyle" : "standard");
@@ -226,9 +230,13 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
   const position = useMemo(() => { if (!prediction) return confirmedPosition; const chess = new Chess(); chess.loadPgn(prediction.game.pgn); return chess; }, [confirmedPosition, prediction]);
   const moveHistory = useMemo(() => position.history({ verbose: true }), [position]);
   const side = game?.black_id === userId ? "b" : "w";
+  const {view, flip} = useBoardView(side);
+  const {past, ply, seek, controls, lastMove} = useLiveHistory(game?.id, moveHistory, () => {
+    setSelected(null); setPremoves([]); setPromotion(null);
+  });
   const participant = game?.white_id === userId || game?.black_id === userId;
   const canMove = !!game && participant && !game.result && game.turn === side && !prediction && !busy && !error;
-  const canInteract = !!game && participant && !game.result && (!busy || !!prediction) && !error && !reviewing;
+  const canInteract = !past && !!game && participant && !game.result && (!busy || !!prediction) && !error && !reviewing;
   const premoveTurn = canInteract && displayGame?.turn !== side;
   const plannedBoard = useMemo(() => premoveBoard(position, promotion?.queued ? [promotion, ...premoves] : premoves, side), [position, premoves, promotion, side]);
   const queuingPremove = premoveTurn || premoves.length > 0;
@@ -236,7 +244,7 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
     setSelected(square => square && plannedBoard.get(square)?.color === side ? square : null);
   }, [plannedBoard, side]);
   const legal = useMemo(() => selected ? queuingPremove ? plannedBoard.targets(selected) : position.moves({ square: selected, verbose: true }).map(move => move.to) : [], [selected, queuingPremove, plannedBoard, position]);
-  const lastMove = moveHistory.at(-1);
+
   const opponentSide = side === "w" ? "b" : "w";
   const opponentDeadline = game ? reconnectDeadline(game, opponentSide) : null;
   const opponentSeen = game ? Date.parse(opponentSide === "w" ? game.white_seen_at : game.black_seen_at) : now;
@@ -257,9 +265,11 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
     }
     if (game.result && !previous.result) {
       if (game.reason === "Time expired") onSound("timeout");
-      onSound(game.result === "1/2-1/2" ? "move" : game.result === (side === "w" ? "1-0" : "0-1") ? "win" : "lose");
+      const outcome = game.result === "1/2-1/2" ? "draw" : game.result === (side === "w" ? "1-0" : "0-1") ? "win" : "loss";
+      onSound(outcome === "draw" ? "move" : outcome === "win" ? "win" : "lose");
+      if (participant && outcome !== "draw") onMusicResult?.(outcome);
     }
-  }, [game, confirmedMoves, reviewing, side, onMoveSound, onSound]);
+  }, [game, confirmedMoves, reviewing, side, participant, onMoveSound, onSound, onMusicResult]);
 
   function makeMove(from: Square, to: Square, x?: number, y?: number, promotionPiece?: PromotionPiece, executeQueued = false) {
     if (!canInteract) return false;
@@ -303,7 +313,13 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
     }
   }, [game?.fen, game?.result, canMove, premoves, promotion]);
   if (reviewing && game && !game.result) return <section className="game-review"><h2>Game still in progress</h2><p>Analysis becomes available when the game is complete.</p><button onClick={() => navigate(`online/${game.id}`)}>Resume match</button></section>;
-  if (reviewing && game) return <GameReview pgn={game.pgn} moveTimesMs={game.move_times_ms} timingSource="server" playerName={side === "w" ? game.white_name : game.black_name} opponent={side === "w" ? game.black_name : game.white_name} opponentElo={side === "w" ? game.black_rating : game.white_rating} opponentKind={game.is_bot ? "bot" : "human"} theme={theme} color={side} light={light} dark={dark} onClose={() => navigate("online")} closeLabel="Back to online play" onMoveSound={(move, position) => onMoveSound(move, position, side)} />;
+  if (reviewing && game) {
+    const fromHistory = parts[3] === "history";
+    return <GameReview pgn={game.pgn} moveTimesMs={game.move_times_ms} timingSource="server" playerName={side === "w" ? game.white_name : game.black_name} opponent={side === "w" ? game.black_name : game.white_name} opponentElo={side === "w" ? game.black_rating : game.white_rating} opponentKind={game.is_bot ? "bot" : "human"} theme={theme} color={side} light={light} dark={dark}
+      onClose={() => navigate(fromHistory ? `history/${game.is_bot ? "practice" : "human"}` : "online")}
+      closeLabel={fromHistory ? "Back to game history" : "Back to online play"}
+      onMoveSound={(move, position) => onMoveSound(move, position, side)} />;
+  }
   if (game?.result && !reviewing) return <OnlineResult game={game} userId={userId} theme={theme} light={light} dark={dark} onReview={() => navigate(`online/review/${game.id}`)} onPlayAgain={() => navigate(`online/new/${game.minutes}/${confirmedPosition.mode}`)} onChooseTime={() => navigate("online")} onHome={() => navigate("home")} />;
   return <section className={`online-play ${game && !reviewing ? "online-battle" : "game-review"}`} data-lobby-tab={lobbyTab} data-battle-tab={battleTab} aria-label={game ? "Chess match" : undefined} aria-labelledby={game ? undefined : "online-title"}>
     {!game && <header><div><h2 id="online-title">Play against human</h2><p className="review-note">{profile ? `${profile.rating} overall Elo · ${profile.rated_games} rated games` : "Overall Elo starts at 1200"}</p></div></header>}
@@ -328,13 +344,13 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
     {game && !reviewing && <>
       <nav className="arena-segmented online-battle-tabs" aria-label="Match panels">{[["match", "Board"], ["chat", "Chat"], ["looks", "Setup"]].map(([id, label]) => <button key={id} aria-pressed={battleTab === id} onClick={() => setBattleTab(id!)}>{label}</button>)}</nav>
       <div className="online-game-layout"><aside className="online-communication" aria-label="Game chat and emojis"><OnlineSocial userId={userId} game={game} /></aside><article className="cabinet online-cabinet" aria-label="Chess game">
-        {([side === "w" ? "b" : "w",side] as const).map((clockSide,index) => <div key={clockSide} className={`online-clock ${displayGame?.turn === clockSide ? "online-clock-active" : ""} ${index === 0 ? "online-clock-opponent" : "online-clock-you"}`}><span>{clockSide === "w" ? game.white_name : game.black_name}<small>{clockSide === "w" ? game.white_rating : game.black_rating} Elo</small></span><time aria-label={`${clockSide === "w" ? "White" : "Black"} clock`}>{formatClock(clockRemaining(displayGame!,clockSide,now))}</time></div>)}
-        <div className="board-stage online-board-stage"><ChessBoardFrame frameRef={boardFrameRef} color={side} light={light} dark={dark} width={boardWidth} loading={loadingPieceStyle} onResize={onBoardResize}>
+        {([view === "w" ? "b" : "w",view] as const).map((clockSide,index) => <div key={clockSide} className={`online-clock ${displayGame?.turn === clockSide ? "online-clock-active" : ""} ${index === 0 ? "online-clock-opponent" : "online-clock-you"}`}><span>{clockSide === "w" ? game.white_name : game.black_name}<small>{clockSide === "w" ? game.white_rating : game.black_rating} Elo</small></span><time aria-label={`${clockSide === "w" ? "White" : "Black"} clock`}>{formatClock(clockRemaining(displayGame!,clockSide,now))}</time></div>)}
+        <div className="board-stage online-board-stage"><ChessBoardFrame frameRef={boardFrameRef} color={view} light={light} dark={dark} width={boardWidth} loading={loadingPieceStyle} onResize={onBoardResize}>
         <div className="online-board chessboard" role="group" aria-label="Online chessboard" onKeyDown={event => { if (event.key === "Escape") { setPremoves([]); setSelected(null); setPromotion(null); } }}>
-          <BoardAnnotations color={side} positionKey={`${game.id}:${position.fen()}`} onCancelPremoves={() => { setPremoves([]); setSelected(null); setPromotion(null); }} />
+          <BoardAnnotations color={view} positionKey={`${game.id}:${(past ?? position).fen()}`} onCancelPremoves={() => { setPremoves([]); setSelected(null); setPromotion(null); }} />
           {Array.from({length:64},(_,index) => {
-            const file=side === "w" ? index%8 : 7-index%8; const rank=side === "w" ? 8-Math.floor(index/8) : 1+Math.floor(index/8);
-            const square=`${String.fromCharCode(97+file)}${rank}` as Square; const piece=plannedBoard.get(square); const target=legal.includes(square);
+            const file=view === "w" ? index%8 : 7-index%8; const rank=view === "w" ? 8-Math.floor(index/8) : 1+Math.floor(index/8);
+            const square=`${String.fromCharCode(97+file)}${rank}` as Square; const piece=(past ?? plannedBoard).get(square); const target=legal.includes(square);
             return <BoardSquare piece={piece} theme={theme} key={square} square={square} positionKey={`${game.id}:${piece?.color}:${piece?.type}`} canDrag={canInteract && !promotion && piece?.color === side}
 
               onPickUp={() => { onSound("select"); setSelected(square); }}
@@ -358,12 +374,12 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
           {game.draw_offer && game.draw_offer !== userId && <><p>Opponent offered a draw.</p><button disabled={busy} onClick={() => void request("accept_draw")}>Accept draw</button><button disabled={busy} onClick={() => void request("decline_draw")}>Decline draw</button></>}
           {game.draw_offer === userId && <p>Draw offer sent.</p>}
           {resignConfirm ? <div><p>Resign this game?</p><button disabled={busy} onClick={() => void request("resign")}>Confirm resignation</button><button onClick={() => setResignConfirm(false)}>Keep playing</button></div> : <button disabled={busy} onClick={() => setResignConfirm(true)}>Resign</button>}
-        <h3>Moves</h3><div className="online-moves"><PagedItems list="ol" pageSize={10} mobilePageSize={6} focusIndex={moveHistory.length - 1} label="Moves">{moveHistory.map((move,index) => <li key={index}>{Math.floor(index/2)+1}{index%2 ? "…" : "."} {move.san}</li>)}</PagedItems></div>
+        <h3>Moves</h3>{flip}{controls}<div className="online-moves"><PagedItems list="ol" pageSize={10} mobilePageSize={6} focusIndex={Math.max(0,ply - 1)} label="Moves">{moveHistory.map((move,index) => <li key={index}><button aria-current={ply===index+1} onClick={()=>seek(index+1)}>{Math.floor(index/2)+1}{index%2 ? "…" : "."} {move.san}</button></li>)}</PagedItems></div>
         <div className="online-captures" aria-label="Captured pieces">
           {(["w", "b"] as const).map(color => <div key={color}>
             <span>{color === "w" ? "WHITE" : "BLACK"} LOST</span>
             <div>{(["q", "r", "b", "n", "p"] as const).flatMap(type => {
-              const count = moveHistory.filter(move => move.captured === type && move.color !== color).length;
+              const count = moveHistory.slice(0,ply).filter(move => move.captured === type && move.color !== color).length;
               return Array.from({length:count},(_,index) => <span key={`${type}-${index}`} className="online-captured-piece" role="img" aria-label={`${color === "w" ? "White" : "Black"} ${type} captured`}><PieceArtwork type={type} color={color} theme={theme} /></span>);
             })}</div>
           </div>)}

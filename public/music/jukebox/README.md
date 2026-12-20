@@ -1,4 +1,21 @@
-﻿# Smooth sessions
+# Arcade Gambit soundtrack
+
+The active soundtrack has seven original menu instrumentals and four result pieces. Run `python scripts/compose-upbeat.py` to regenerate the MP3s and `upbeat-manifest.json`.
+
+| Area | Style |
+| --- | --- |
+| Home arcade | Funk and chiptune |
+| Standard boss ladder | Synth rock |
+| Freestyle boss ladder | Jazz fusion |
+| Online lobby | House |
+| Learn openings | Latin piano |
+| Gambit Academy | Swing |
+
+Music pauses during games, lessons and analysis. A fresh win or loss plays a result piece once, then the menu track resumes. The music volume and mute controls also cover result pieces.
+
+The previous soundtrack is documented below.
+
+# Smooth sessions
 
 Six original downtempo instrumentals composed and rendered locally for Arcade Gambit. The arrangements use warm electric piano, sustained extended chords, airy pads, soft bass and sparse brushed percussion. No vocals, external recordings, samples or borrowed melodies are used.
 

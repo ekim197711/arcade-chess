@@ -1,16 +1,17 @@
 import { PagedItems } from "./PagedItems";
 export const SIGNUP_TERMS_VERSION = "2026-10-25.2";
 
-export function SignupDisclaimer() {
+export function SignupDisclaimer({ standalone = false }: { standalone?: boolean }) {
+  const Heading = standalone ? "h1" : "h3";
   return (
     <section className="signup-disclaimer" aria-labelledby="signup-terms-title">
-      <h3 id="signup-terms-title">Terms of use & liability disclaimer</h3>
+      <Heading id="signup-terms-title">{standalone ? "Terms of Use" : "Terms of use & liability disclaimer"}</Heading>
       <p className="signup-terms-summary">
         Please read before continuing. These terms cover every signup method and
         every free or paid tier. They limit liability where the law allows;
         your mandatory legal rights still apply.
       </p>
-      <div className="signup-terms-text" role="region" aria-label="Full terms of use and liability disclaimer" tabIndex={0}><PagedItems pageSize={2} mobilePageSize={1} label="Terms">
+      <TermsText standalone={standalone}>
         <p>Version {SIGNUP_TERMS_VERSION}. In these terms, “Arcade Gambit” means the chess arcade application, its website, games, analysis, artwork, audio, account features, and related services. “We” means the application's operator. References to protected parties include its owners, developers, employees, contributors, and contractors, to the extent each can lawfully benefit from these terms.</p>
 
         <h4>1. Scope: every access method and plan</h4>
@@ -30,7 +31,7 @@ export function SignupDisclaimer() {
 
         <h4>5a. Multiplayer code of conduct</h4>
         <p>If you take part in multiplayer games, chat, or other player interactions when those features are available, speak to other players respectfully. Keep conversation friendly, give constructive feedback, and respect a player's request to stop a conversation. Friendly rivalry is welcome; personal insults, harassment, bullying, threats, hateful or discriminatory language, sexual harassment, spam, and sharing another person's private information are not. Do not cheat, impersonate others, or encourage abuse. The fictional bosses' cartoon taunts are not a model for how to treat real players.</p>
-        <p>Bad behaviour or other breaches of this code of conduct may lead to a warning, restrictions on communication or play, a temporary account freeze, or cancellation of your account. Serious or repeated misconduct may lead directly to an account freeze or cancellation. Any action must be proportionate and comply with applicable law, including any required explanation, review, and consumer or data-protection rights. Multiplayer is not currently available; these rules apply if player interaction features are introduced.</p>
+        <p>Bad behaviour or other breaches of this code of conduct may lead to a warning, restrictions on communication or play, a temporary account freeze, or cancellation of your account. Serious or repeated misconduct may lead directly to an account freeze or cancellation. Any action must be proportionate and comply with applicable law, including any required explanation, review, and consumer or data-protection rights.</p>
 
         <h4>6. Free access, purchases, and changes</h4>
         <p>The signup choices “Free” and “Very free” both cost 0 kr. and currently include the same features. Choosing either tier does not authorize a payment or enroll you in a paid subscription.</p>
@@ -45,7 +46,14 @@ export function SignupDisclaimer() {
 
         <h4>9. Interpretation and acceptance</h4>
         <p>Each limitation applies only as far as the law permits. If a provision is invalid or unfair, it is not binding to that extent; the remaining provisions continue only where legally possible. No provision requires you to pay our legal costs merely for making a complaint or pursuing a lawful claim. By checking the acceptance box and continuing with a signup or login provider, you agree to this version of the terms. That agreement is separate from any purchase authorization and does not establish acceptance of future changes without any further steps required by law.</p>
-      </PagedItems></div>
+      </TermsText>
     </section>
   );
+}
+
+function TermsText({ standalone, children }: { standalone: boolean; children: React.ReactNode }) {
+  if (standalone) return <div className="public-terms-text">{children}</div>;
+  return <div className="signup-terms-text" role="region" aria-label="Full terms of use and liability disclaimer" tabIndex={0}>
+    <PagedItems pageSize={2} mobilePageSize={1} label="Terms">{children}</PagedItems>
+  </div>;
 }

@@ -17,7 +17,7 @@ const server = await createServer({ define: {
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({ channel: 'msedge', headless: true });
+  browser = await chromium.launch({ headless: true, ...(process.env.BRAVE_PATH ? { executablePath: process.env.BRAVE_PATH } : { channel: 'msedge' }) });
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -28,7 +28,7 @@ try {
   const requests = [];
   await page.route('https://history-check.supabase.co/**', async route => {
     const url = new URL(route.request().url());
-    requests.push(url.pathname);
+    if (!url.pathname.endsWith('/app_heartbeat')) requests.push(url.pathname);
     let data;
     if (url.pathname.endsWith('/player_progress')) data = { progress: {} };
     else if (url.pathname.endsWith('/player_games')) data = cloud.map(game => ({ game: Object.fromEntries(Object.entries(game).reverse()) }));
@@ -42,6 +42,8 @@ try {
       cloud = [data, ...cloud.filter(game => game.id !== data.id)];
     }
     else if (url.pathname.endsWith('/online_players')) data = { rating: 1250 };
+    else if (url.pathname.endsWith('/app_heartbeat')) data = 'player';
+    else if (url.pathname.endsWith('/online_state')) data = { game: human, server_now: new Date().toISOString() };
     else if (url.pathname.endsWith('/online_games')) {
       assert.equal(url.searchParams.get('or'), `(white_id.eq.${id},black_id.eq.${id})`, 'history is scoped to the signed-in player');
       reads++;
@@ -65,9 +67,15 @@ try {
   await page.clock.install();
   await page.goto(server.resolvedUrls.local[0]);
   await page.clock.runFor(1000);
-  const card = page.getByRole('region', { name: 'Historic games' });
-  const filter = card.getByRole('combobox', { name: 'Game type' });
-  await card.getByText('5 saved', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Your games', exact: true }).first().click();
+  const card = page.locator('.history-page');
+  const allTypes = page.getByRole('button', { name: 'All game types' });
+  const choose = title => card.getByRole('link', { name: new RegExp(title) }).click();
+  await card.getByRole('heading', { name: 'Choose a game type' }).waitFor();
+  assert.equal(await card.getByRole('navigation', { name: 'Game types' }).getByRole('link').count(), 4);
+  assert.equal(await card.locator('.history-item').count(), 0);
+  await choose('Online vs\\. people');
+  await card.getByText('2 saved', { exact: true }).waitFor();
   assert.equal(writes, 0, 'cached games already saved in the cloud are not uploaded again, regardless of key order');
   const idleRequests = requests.length;
   await page.clock.fastForward(90000);
@@ -76,34 +84,37 @@ try {
   await page.evaluate(() => { for (let i = 0; i < 12; i++) { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); } });
   await page.waitForTimeout(250);
   assert.equal(requests.length, idleRequests, 'focus and reconnect bursts never refresh home');
-  assert.equal(await filter.inputValue(), 'all');
-  assert.equal(await card.locator('.history-item').count(), 5);
-  assert.deepEqual(await card.locator('.history-item > span:first-child > strong').allTextContents(), ['Active opponent', 'Human opponent', 'Practice bot', 'Standard boss', 'Freestyle boss']);
-  const colors = await card.locator('.history-type-standard, .history-type-freestyle, .history-type-human, .history-type-practice').evaluateAll(rows => [...new Set(rows.map(row => getComputedStyle(row).backgroundColor))]);
-  assert.equal(colors.length, 4, 'each type has its own row color');
-  for (const [type, count] of [['standard', 1], ['freestyle', 1], ['human', 2], ['practice', 1]]) {
-    await filter.selectOption(type);
-    assert.equal(await card.locator('.history-item').count(), count);
-    assert.equal(await card.locator(`.history-type-${type}`).count(), count);
+  for (const [title, opponents] of [['Standard Battle', ['Standard boss']], ['Freestyle Battle', ['Freestyle boss']], ['Online bot practice', ['Practice bot']], ['Online vs\\. people', ['Active opponent', 'Human opponent']]]) {
+    await allTypes.click();
+    await choose(title);
+    await card.getByText(opponents[0], { exact: true }).waitFor();
+    assert.deepEqual(await card.locator('.history-item > span:first-child > strong').allTextContents(), opponents);
   }
-  await filter.selectOption('human');
   const finished = card.locator('.history-item').filter({ hasText: 'Human opponent' });
   assert.ok((await finished.innerText()).includes('Victory'));
   assert.ok((await finished.innerText()).includes('You played Black'));
-  assert.equal(await finished.getByRole('link', { name: 'Review' }).getAttribute('href'), '#online/review/human-game');
+  assert.equal(await finished.getByRole('link', { name: 'Replay & analyze' }).getAttribute('href'), '#online/review/human-game/history');
   assert.equal(await card.getByRole('button', { name: 'Resume game' }).count(), 1);
-  await filter.selectOption('all');
+  const search = card.getByRole('searchbox');
+  await search.fill('victory');
+  assert.equal(await card.locator('.history-item').count(), 1);
+  await search.fill('');
+  await allTypes.click();
   await card.scrollIntoViewIfNeeded();
   const before = await card.boundingBox();
   const previousReads = reads;
-  await card.getByRole('button', { name: 'Refresh saved data', exact: true }).click();
-  await page.waitForResponse(response => response.url().includes('/online_games'));
+  await Promise.all([
+    page.waitForResponse(response => response.url().includes('/online_games')),
+    card.getByRole('button', { name: 'Refresh saved data', exact: true }).click(),
+  ]);
   assert.ok(reads > previousReads);
   assert.equal((await card.boundingBox()).y, before.y, 'background refresh does not move the history card');
-  assert.equal(await filter.inputValue(), 'all');
-  await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await card.locator('header').evaluate(header => header.scrollWidth <= header.clientWidth), true, 'mobile toolbar fits');
-  await page.screenshot({ path: '.tmp/history-types-mobile.png', fullPage: true });
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 650 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    const lastType = await card.getByRole('link', { name: /Freestyle Battle/ }).boundingBox();
+    assert.ok(lastType && lastType.y >= 0 && lastType.y + lastType.height <= viewport.height);
+  }
   cloud = cloud.map(match => match.id === 'standard' ? { ...match, updatedAt: '2030-01-01T00:00:00Z' } : match);
   rejectUploads = true;
   await page.evaluate(({ id }) => {
@@ -126,10 +137,33 @@ try {
   await card.getByRole('button', { name: 'Refresh saved data', exact: true }).waitFor();
   await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(button => button.textContent === 'Refresh saved data' && button.disabled));
   rejectUploads = false;
-  await card.getByRole('button', { name: 'Refresh saved data', exact: true }).click();
-  await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some(node => node.textContent.includes('Game history is saved on this device.')));
+  await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/save_player_game') && response.ok()),
+    card.getByRole('button', { name: 'Refresh saved data', exact: true }).click(),
+  ]);
+  await page.getByText('Game history is saved on this device.', { exact: false }).waitFor({ state: 'hidden' });
   assert.equal(writes, 1, 'only the unsaved match is uploaded on reconnect');
   assert.ok(cloud.find(match => match.id === 'standard').pgn.includes('Nf3'), 'clock differences do not discard an unsaved move');
+  await choose('Freestyle Battle');
+  await card.getByRole('link', { name: 'Replay & analyze' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'What if?', exact: true }).click();
+  await page.locator('[data-square=c7]').click();
+  await page.locator('[data-square=c5]').click();
+  await page.getByRole('button', { name: 'Show position after c5' }).waitFor();
+  await page.getByRole('button', { name: 'Return to game' }).click();
+  assert.equal(await page.getByRole('slider', { name: 'Replay position' }).inputValue(), '1');
+  assert.match(await page.locator('[data-square=c7]').getAttribute('aria-label'), /Black p/);
+  await page.getByRole('button', { name: 'Back to game history' }).click();
+  await page.waitForURL('**/#history/freestyle');
+  await allTypes.click();
+  await choose('Online vs\\. people');
+  await finished.getByRole('link', { name: 'Replay & analyze' }).click();
+  await page.getByRole('button', { name: 'What if?', exact: true }).click();
+  await page.getByRole('button', { name: 'Return to game' }).click();
+  await page.getByRole('button', { name: 'Back to game history' }).click();
+  await page.waitForURL('**/#history/human');
+  await page.goto(`${server.resolvedUrls.local[0]}#home`);
   for (const hiddenAtExpiry of [false, true]) {
     const disconnected = new Date(Date.now() - 14000).toISOString();
     homeGame = { ...ongoing, black_seen_at: disconnected, white_seen_at: disconnected, black_disconnected_at: disconnected, white_disconnected_at: disconnected };
@@ -144,11 +178,10 @@ try {
     assert.equal(homeReads, 0, 'home never invokes the multiplayer Edge Function');
   }
   const guest = await browser.newPage();
-  await guest.goto(server.resolvedUrls.local[0]);
-  const guestCard = guest.getByRole('region', { name: 'Historic games' });
-  await guestCard.getByRole('combobox', { name: 'Game type' }).selectOption('human');
-  await guestCard.getByText('No games of this type yet.').waitFor();
+  await guest.goto(`${server.resolvedUrls.local[0]}#history/human`);
+  const guestCard = guest.getByRole('region', { name: 'Online vs. people' });
+  await guestCard.getByText('Sign in to see your online games.').waitFor();
   assert.equal(await guestCard.locator('.history-item').count(), 0, 'guest cannot see account history');
   assert.deepEqual(errors, []);
-  console.log('PASS history/filter UI, explicit refresh/retry, no requests on idle/focus/reconnect/expiry, no home Edge calls, mobile and account isolation');
+  console.log('PASS history type picker, per-type search, replay branches and return routes, explicit refresh, request budget, and account isolation');
 } finally { await browser?.close(); await server.close(); }

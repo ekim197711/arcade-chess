@@ -9,7 +9,24 @@
 .classic-game-card { min-width: 0; padding: 20px; border: 1px solid var(--border-default); border-radius: 12px; background: var(--surface-card); color: var(--text-primary); overflow-wrap: anywhere; }
 .classic-game-card small, .classic-game-card p { color: var(--text-secondary); }
 .classic-game-card a, .history-library-heading a { color: var(--accent-info); }
-.history-library .history-toolbar { flex-wrap: wrap; }
+.history-library .history-page { margin: 0 auto; }
+.history-library .history-toolbar { margin: 12px 0; }
+.history-library .history-filter { flex: 1 1 220px; max-width: 360px; }
+.history-type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; margin-top: 16px; }
+.history-type-card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; color: #eff5ff; text-decoration: none; }
+.history-type-card strong { font-size: 1.05rem; }
+.history-type-card span { font-size: .875rem; line-height: 1.4; }
+.history-type-card:hover { filter: brightness(1.2); }
+.history-type-card:focus-visible { outline: 2px solid #85e7ff; outline-offset: 3px; }
+.history-library .history-list { max-height: none; overflow: visible; }
+.history-load-older { margin-top: 12px; }
+@media (max-width: 540px) {
+  .history-library-heading { padding: 12px 0; }
+  .history-library-heading h1 { margin: 0; font-size: 1.45rem; }
+  .history-type-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-type-card, .history-library .history-item { padding: 10px; }
+  .history-library .history-item > span:first-child { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; }
+}
 .legendary-library .classic-search { margin: 20px 0; }
 .legendary-library .game-review > h2 { margin-top: 28px; }
 .legendary-library .game-review a { color: var(--accent-info); }

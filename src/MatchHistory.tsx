@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { supabase } from "./supabase";
 import { readHomeOnce } from "./homeDataCache";
 import type { OnlineGame } from "./onlineChess";
-import { Star } from "lucide-react";
+import { Bot, Crown, Shuffle, Star, Users } from "lucide-react";
 import { Chess } from "./chess";
 import type { ArchivedMatch } from "./matchArchive";
 import { bossPortrait, resolveBossCharacter } from "./bossArtwork";
@@ -14,23 +14,52 @@ import { GameStartButton } from "./GameStartButton";
 import type { PieceStyle } from "./PieceArtwork";
 const labels = { win: "Victory", loss: "Defeat", draw: "Draw", unfinished: "Unfinished" };
 function movesFor(match: ArchivedMatch) { const game = new Chess(); game.loadPgn(match.pgn); return game.history({ verbose: true }); }
-function styleFor(match: ArchivedMatch) { return /\[Variant\s+"Chess960"\]/i.test(match.pgn) ? "Freestyle" : "Standard"; }
-type GameType = "standard" | "freestyle" | "human" | "practice";
-type OnlineHistoryGame = Pick<OnlineGame, "id" | "white_id" | "black_id" | "white_name" | "black_name" | "white_rating" | "black_rating" | "is_bot" | "created_at" | "result" | "ply_count" | "minutes" | "rated">;
-const typeLabels: Record<GameType, string> = { standard: "Standard", freestyle: "Freestyle", human: "Human", practice: "Bot practice" };
+const gameTypes = {
+  human: { title: "Online vs. people", description: "Rated and unrated games against other players", Icon: Users },
+  practice: { title: "Online bot practice", description: "Practice games from the online lobby", Icon: Bot },
+  standard: { title: "Standard Battle", description: "Boss games with the classic starting position", Icon: Crown },
+  freestyle: { title: "Freestyle Battle", description: "Boss games with Chess960 starting positions", Icon: Shuffle },
+};
+type GameType = keyof typeof gameTypes;
+const typeKeys = Object.keys(gameTypes) as GameType[];
+export function historyGameType(value: string | undefined) { return typeKeys.find(type => type === value); }
+export function archivedMatchType(match: ArchivedMatch) { return /\[Variant\s+"Chess960"\]/i.test(match.pgn) ? "freestyle" : "standard"; }
+
+type OnlineHistoryGame = Pick<OnlineGame, "id" | "white_id" | "black_id" | "white_name" | "black_name" | "white_rating" | "black_rating" | "is_bot" | "created_at" | "result" | "ply_count" | "minutes" | "rated" | "mode">;
 type HistoryEntry = {
   id: string; type: GameType; startedAt: string; opponent: string; elo: number;
-  color: "w" | "b"; result: keyof typeof labels; plies?: number;
-  archived?: ArchivedMatch; online?: OnlineHistoryGame;
-};
+  color: "w" | "b"; result: keyof typeof labels;
+} & ({ archived: ArchivedMatch; online?: never } | { online: OnlineHistoryGame; archived?: never });
 
-export function MatchHistory({ matches, userId, onReview, onResume, onOnline, refreshToken = 0, onRefresh, refreshing = false }: {
-  matches: ArchivedMatch[]; userId?: string; onReview: (id: string) => void;
-  onResume: (match: ArchivedMatch) => void; onOnline: (route: string) => void;
+function HistoryRow({ entry, onResume, navigate }: {
+  entry: HistoryEntry; onResume: (match: ArchivedMatch) => void; navigate: (route: string) => void;
+}) {
+  const { online, archived } = entry;
+  const mode = online?.mode === "freestyle" ? "Chess960" : "Standard";
+  return <div className={`history-item history-type-${entry.type}`}>
+    <span><strong>{entry.opponent}</strong><small>
+      {new Date(entry.startedAt).toLocaleString()} · {entry.elo} ELO · You played {entry.color === "w" ? "White" : "Black"}
+      {archived?.debug && " · DEBUG TEST"}
+      {online && ` · ${mode} · ${online.minutes}+0 · ${online.rated ? "Rated" : "Unrated"}`}
+    </small></span>
+    <span className={`match-outcome outcome-${entry.result}`}>{labels[entry.result]}</span>
+    <span>{online ? online.ply_count : movesFor(archived).length} plies</span>
+    <div className="history-actions">
+      {entry.result === "unfinished" ? <GameStartButton size="small" tone="resume" onClick={() => online ? navigate(`online/${online.id}`) : onResume(archived)}>Resume game</GameStartButton>
+        : <a href={online ? `#online/review/${online.id}/history` : `#review/${archived.id}`}>Replay &amp; analyze <span aria-hidden="true">→</span></a>}
+    </div>
+  </div>;
+}
+
+export function MatchHistory({ type, matches, userId, onResume, navigate, refreshToken = 0, onRefresh, refreshing = false, onLoadOlderBossGames, bossLoading = false }: {
+  type?: GameType;
+  matches: ArchivedMatch[]; userId?: string;
+  onResume: (match: ArchivedMatch) => void; navigate: (route: string) => void;
   refreshToken?: number; onRefresh?: () => void; refreshing?: boolean;
+  onLoadOlderBossGames?: () => void; bossLoading?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | GameType>("all");
+  useEffect(() => setQuery(""), [type]);
   const [online, setOnline] = useState<OnlineHistoryGame[]>([]);
   const [onlineError, setOnlineError] = useState(false);
   const [onlineLoading, setOnlineLoading] = useState(false);
@@ -44,7 +73,7 @@ export function MatchHistory({ matches, userId, onReview, onResume, onOnline, re
     setOnlineLoading(true);
     try {
       const { data, error } = await readHomeOnce(userId, `online-history:${offset}`, () => client.from("online_games")
-        .select("id,white_id,black_id,white_name,black_name,white_rating,black_rating,is_bot,created_at,result,ply_count,minutes,rated")
+        .select("id,white_id,black_id,white_name,black_name,white_rating,black_rating,is_bot,created_at,result,ply_count,minutes,rated,mode")
         .or(`white_id.eq.${userId},black_id.eq.${userId}`)
         .order("created_at", { ascending: false }).order("id").range(offset, offset + 49));
       if (request !== generation.current) return;
@@ -62,7 +91,7 @@ export function MatchHistory({ matches, userId, onReview, onResume, onOnline, re
   }, [userId, refreshToken]);
   const entries = useMemo(() => {
     const local: HistoryEntry[] = matches.map(match => ({
-      id: `boss:${match.id}`, type: styleFor(match) === "Freestyle" ? "freestyle" : "standard",
+      id: `boss:${match.id}`, type: archivedMatchType(match),
       startedAt: match.startedAt, opponent: match.opponent, elo: match.elo, color: match.color,
       result: match.result, archived: match,
     }));
@@ -73,44 +102,42 @@ export function MatchHistory({ matches, userId, onReview, onResume, onOnline, re
         startedAt: game.created_at, opponent: color === "w" ? game.black_name : game.white_name,
         elo: color === "w" ? game.black_rating : game.white_rating, color,
         result: !game.result ? "unfinished" : game.result === "1/2-1/2" ? "draw" : game.result === (color === "w" ? "1-0" : "0-1") ? "win" : "loss",
-        plies: game.ply_count, online: game,
+        online: game,
       };
     });
     return [...local, ...remote].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
   }, [matches, online, userId]);
-  const visible = entries.filter(entry => (filter === "all" || entry.type === filter) && `${entry.opponent} ${typeLabels[entry.type]} ${labels[entry.result]}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const games = entries.filter(entry => entry.type === type);
+  const visible = games.filter(entry => `${entry.opponent} ${labels[entry.result]}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const isOnlineType = type === "human" || type === "practice";
+  const loadOlder = isOnlineType ? hasMore ? () => void loadOnline(false) : undefined : onLoadOlderBossGames;
+  const loading = isOnlineType ? onlineLoading : bossLoading;
   return <section className="game-review history-page" aria-labelledby="history-title">
-    <header><h2 id="history-title">Your games</h2>
-      <div className="history-toolbar">
-        <label className="history-filter">Search your games<input type="search" value={query} onChange={event => { setQuery(event.target.value); }} placeholder="Opponent or result" /></label>
-        <label className="history-filter">Game type
-          <select value={filter} onChange={event => { setFilter(event.target.value as typeof filter); }}>
-            <option value="all">All types</option>
-            {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        {userId && onRefresh && <button type="button" disabled={refreshing || onlineLoading} onClick={onRefresh}>{refreshing ? "Refreshing..." : "Refresh saved data"}</button>}
-        <span>{filter === "all" ? `${entries.length} saved` : `${visible.length} of ${entries.length} saved`}</span>
-      </div>
+    <header><h2 id="history-title">{type ? gameTypes[type].title : "Choose a game type"}</h2>
+      {userId && onRefresh && <button type="button" disabled={refreshing || onlineLoading || bossLoading} onClick={onRefresh}>{refreshing ? "Refreshing…" : "Refresh saved data"}</button>}
     </header>
-    <p className="review-note">{userId ? "Resume a game or review your moves." : "Games are saved on this device. Sign in to sync across devices."}</p>
-    {onlineError && <p className="review-note" role="status">Online game history is unavailable. Use Refresh saved data to retry.</p>}
-    {!visible.length ? <p>{query.trim() ? "No saved games match your search." : filter === "all" ? "Your games will appear here when you start playing." : "No games of this type yet."}</p> : <div className="history-list"><PagedItems key={`${filter}:${query}`} pageSize={4} mobilePageSize={3} label="Saved games">{visible.map(entry =>
-      <div className={`history-item history-type-${entry.type}`} key={entry.id}>
-        <span><strong>{entry.opponent}</strong><small>{new Date(entry.startedAt).toLocaleString()} &middot; {entry.elo} ELO &middot; You played {entry.color === "w" ? "White" : "Black"}{entry.archived?.debug ? " \u00b7 DEBUG TEST" : ""}{entry.online ? ` \u00b7 ${entry.online.minutes}+0 \u00b7 ${entry.online.rated ? "Rated" : "Unrated"}` : ""}</small></span>
-        <span className={`match-style match-style-${entry.type}`}>{typeLabels[entry.type]}</span>
-        <span className={`match-outcome outcome-${entry.result}`}>{labels[entry.result]}</span>
-        <span>{entry.plies ?? movesFor(entry.archived!).length} plies</span>
-        <div className="history-actions">
-          {entry.result === "unfinished" && <GameStartButton size="small" tone="resume" onClick={() => entry.online ? onOnline(`online/${entry.online.id}`) : onResume(entry.archived!)}>Resume game</GameStartButton>}
-          <a href={entry.online ? `#online/review/${entry.online.id}` : `#review/${entry.archived!.id}`} onClick={event => {
-            event.preventDefault();
-            if (entry.online) onOnline(`online/review/${entry.online.id}`);
-            else onReview(entry.archived!.id);
-          }}>Review &rarr;</a>
-        </div>
-      </div>)}</PagedItems></div>}
-    {hasMore && <button type="button" disabled={onlineLoading || refreshing} onClick={() => void loadOnline(false)}>{onlineLoading ? "Loading..." : "Load older online games"}</button>}
+    {(!type || isOnlineType) && onlineError && <p className="review-note" role="status">Online history is unavailable. Use Refresh saved data to retry.</p>}
+    {type ? <>
+      {games.length > 0 && <div className="history-toolbar">
+        <label className="history-filter">Search {gameTypes[type].title}<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Opponent or result" /></label>
+        <span role="status">{query.trim() ? `${visible.length} of ${games.length} loaded` : `${games.length} ${loadOlder ? "loaded" : "saved"}`}</span>
+      </div>}
+      {visible.length > 0 ? <div className="history-list">
+        <PagedItems key={`${type}:${query}`} pageSize={4} mobilePageSize={3} label="Saved games">
+          {visible.map(entry => <HistoryRow key={entry.id} entry={entry} navigate={navigate} onResume={onResume} />)}
+        </PagedItems>
+      </div> : !(isOnlineType && onlineError && !games.length) && <p role="status">{loading ? "Loading games…" : query.trim() ? "No loaded games match your search." : isOnlineType && !userId ? "Sign in to see your online games." : loadOlder ? "No games of this type loaded yet." : "No saved games of this type yet."}</p>}
+      {loadOlder && <button className="history-load-older" type="button" disabled={loading || refreshing} onClick={loadOlder}>{loading ? "Loading…" : "Load older games"}</button>}
+    </> : <nav className="history-type-grid" aria-label="Game types">
+      {typeKeys.map(key => {
+        const { title, description, Icon } = gameTypes[key];
+        return <a key={key} href={`#history/${key}`} className={`history-type-card history-type-${key}`}>
+          <Icon size={24} aria-hidden="true" />
+          <strong>{title}</strong>
+          <span>{description}</span>
+        </a>;
+      })}
+    </nav>}
   </section>;
 }
 export function MatchResult({ match, onReview, onHome, theme, light, dark }: { match: ArchivedMatch; onReview: () => void; onHome: () => void; theme: PieceStyle; light: string; dark: string }) {

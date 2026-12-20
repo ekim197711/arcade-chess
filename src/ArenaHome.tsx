@@ -1,5 +1,6 @@
 ﻿import { ArrowRight, BookOpen, ChevronRight, Gamepad2, History, RefreshCw, Settings, Sparkles, Swords, Trophy, Users, Zap } from "lucide-react";
 import type { ReactNode } from "react";
+import { GraduationCap } from "lucide-react";
 import type { PlayMode } from "./chess";
 import type { Progress } from "./progress";
 import { OnlineQuickStart } from "./OnlineQuickStart";
@@ -34,8 +35,14 @@ export function ArenaHome({ userId, playerName, avatar, rating, progress, bosses
             <span className="portal-action">Enter the ladder <ArrowRight size={18} /></span>
           </button>;
         })}
+        <button className="mode-portal portal-lessons" onClick={() => navigate("lessons")} aria-label="Chess Lessons">
+          <span className="portal-topline"><GraduationCap size={22} aria-hidden="true" /></span>
+          <strong>Chess Lessons</strong>
+          <span className="portal-description">Learn how to play, then work through tactics, endgames, and advanced strategy on the board.</span>
+          <span className="portal-action">Browse lessons <ArrowRight size={18} /></span>
+        </button>
         <button className="mode-portal portal-openings" onClick={() => navigate("openings")} aria-label="Learn openings">
-          <span className="portal-topline"><BookOpen size={20} /><small>PLAY THE FIRST MOVES WITH PURPOSE</small></span><strong>Learn openings</strong><span className="portal-description">Discover the plans behind the moves. Follow historic masters, one move at a time.</span><span className="portal-detail"><span aria-hidden="true">♝</span> Easy to hard · Earn opening badges</span><span className="portal-action">Explore openings <ArrowRight size={18} /></span>
+          <span className="portal-topline"><BookOpen size={20} /><small>PLAY THE FIRST MOVES WITH PURPOSE</small></span><strong>Learn openings</strong><span className="portal-description">Choose an opening or defence. Play five guided moves from a historic game and learn the idea behind each one.</span><span className="portal-detail"><span aria-hidden="true">♝</span> Easy to hard · Track your progress</span><span className="portal-action">Explore openings <ArrowRight size={18} /></span>
         </button>
         <button className="mode-portal portal-gambits" onClick={() => navigate("gambits")} aria-label="Gambit Academy">
           <span className="portal-topline"><Swords size={20} /><small>GIVE A PAWN. TAKE THE INITIATIVE.</small></span><strong>Gambit Academy</strong><span className="portal-description">Learn when a sacrifice buys an attack. Try bold openings and sharpen your instincts.</span><span className="portal-detail"><span aria-hidden="true">♟</span> Opening plans · Attacking practice</span><span className="portal-action">Train your attack <ArrowRight size={18} /></span>

@@ -13,7 +13,7 @@ const server = await createServer({ define: {
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({ channel: 'msedge', headless: true });
+  browser = await chromium.launch({ headless: true, ...(process.env.BRAVE_PATH ? { executablePath: process.env.BRAVE_PATH } : { channel: 'msedge' }) });
   for (const failReads of [false, true]) {
     const page = await browser.newPage();
     const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -63,14 +63,15 @@ try {
     }, { user, history });
     await page.clock.install();
     try {
+      const homeLoaded = page.waitForResponse(response => response.url().includes('/online_games') && response.url().includes('result=is.null'));
       await page.goto(server.resolvedUrls.local[0]);
       await page.clock.runFor(1000);
       await page.getByRole('button', { name: 'Your games', exact: true }).first().waitFor();
-      await page.waitForTimeout(150);
+      await homeLoaded;
       assert.equal(await page.locator('.history-page').count(), 0, 'history rows are absent from home');
       assert.equal(requests.length, 4, 'home uses four bounded reads with online history deferred');
       await page.getByRole('button', { name: 'Your games', exact: true }).first().click();
-      const card = page.getByRole('region', { name: 'Your games' });
+      const card = page.locator('.history-page');
       const refresh = card.getByRole('button', { name: 'Refresh saved data', exact: true });
       await refresh.waitFor();
       await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(button => button.textContent === 'Refresh saved data' && button.disabled));
@@ -80,7 +81,7 @@ try {
       assert.equal(settingsPreferenceReads,0,'home never loads social preferences');
       assert.equal(saves, 0, '600 cached games are not uploaded on home');
       assert.equal(progressWrites, 0, 'pending results and guest merges are not replayed on home');
-      assert.equal(await card.locator('.history-item').count(), 4, 'saved games render one bounded desktop page');
+      assert.equal(await card.locator('.history-item').count(), 0, 'the game type picker has no match rows');
       const baseline = requests.length;
       await page.clock.fastForward(10 * 60 * 1000);
       await page.evaluate(() => { for (let i = 0; i < 100; i++) { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); } });
@@ -96,23 +97,30 @@ try {
       assert.equal(requests.length, baseline, 'card remounts reuse cached success or failure without requests');
       assert.equal(settingsPreferenceReads,1,'only the explicit Settings visit loads an emoji preference');
       if (!failReads) {
+        await card.getByRole('link', { name: /Standard Battle/ }).click();
+        await card.getByRole('heading', { name: 'Standard Battle' }).waitFor();
+        assert.equal(await card.locator('.history-item').count(), 4, 'saved games render one bounded desktop page');
         const firstPage=await card.locator('.history-item').allTextContents();
         await card.getByRole('button', { name: 'Next saved games', exact: true }).click();
         assert.notDeepEqual(await card.locator('.history-item').allTextContents(),firstPage);
         assert.equal(await card.locator('.history-item').count(), 4);
         assert.equal(requests.length, baseline, 'rendering more cached rows makes no requests');
+        await page.getByRole('button', { name: 'All game types' }).click();
+        await card.getByRole('link', { name: /Online vs\. people/ }).click();
         const moreOnline = page.waitForResponse(response => response.url().includes('/online_games'));
-        await card.getByRole('button', { name: 'Load older online games', exact: true }).click();
+        await card.getByRole('button', { name: 'Load older games', exact: true }).click();
         await moreOnline;
         await page.waitForTimeout(100);
         assert.equal(requests.length, baseline + 1, 'older online history requires one explicit page request');
+        await page.getByRole('button', { name: 'All game types' }).click();
+        await card.getByRole('link', { name: /Standard Battle/ }).click();
         const moreBosses = page.waitForResponse(response => response.url().includes('/player_games'));
-        await page.getByRole('button', { name: 'Load older boss games', exact: true }).click();
+        await page.getByRole('button', { name: 'Load older games', exact: true }).click();
         await moreBosses;
         await page.waitForTimeout(100);
         assert.equal(requests.length, baseline + 2, 'older boss history requires one explicit page request');
         await refresh.click();
-        await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(button => button.textContent === 'Refreshing...'));
+        await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(button => button.textContent === 'Refreshing…'));
         await page.waitForTimeout(200);
         assert.equal(saves, 5, 'explicit sync flushes at most five history saves');
         assert.equal(progressWrites, 6, 'explicit sync flushes five results and one guest merge');

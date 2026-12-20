@@ -161,4 +161,7 @@ if __name__=='__main__':
         raise SystemExit('ffmpeg is required on PATH')
     DEST.mkdir(parents=True,exist_ok=True)
     metadata = [compose(track,index) for index,track in enumerate(TRACKS)]
+    manifest = DEST/'manifest.json'
+    if manifest.exists():
+        metadata.extend(item for item in json.loads(manifest.read_text()) if item['id']=='after-the-last-tram')
     (DEST/'manifest.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')

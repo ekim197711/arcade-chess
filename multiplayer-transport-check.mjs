@@ -10,12 +10,19 @@ try{
     create role anon;create role authenticated;create role service_role;
     create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
     grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;`);
-  for(const file of ['schema','multiplayer','social','administration','roles','multiplayer-transport','multiplayer-transport'])await db.exec(await readFile(`supabase/${file}.sql`,'utf8'));
+  for(const file of ['schema','multiplayer','social','administration','roles','multiplayer-transport','multiplayer-transport','multiplayer-freestyle'])await db.exec(await readFile(`supabase/${file}.sql`,'utf8'));
   const [a,b,c]=Array.from({length:3},()=>crypto.randomUUID());
   for(const id of [a,b,c])await db.query(`insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)values($1,$2,now(),$3)`,[id,id+'@example.com',{full_name:id===a?'Alice':'Opponent'}]);
   const as=async(id,sql,args=[])=>{await db.query("select set_config('test.uid',$1,false)",[id??'']);await db.exec('set role authenticated');try{return(await db.query(sql,args)).rows[0]?.data;}finally{await db.exec('reset role');}};
   const join=(id,minutes=5,cancel=false)=>as(id,'select public.online_matchmake($1,$2)as data',[minutes,cancel]);
+  const joinFreestyle=id=>as(id,"select public.online_matchmake(5,false,'freestyle') as data");
   const state=(id,game,version=null)=>as(id,'select public.online_state($1,$2)as data',[game,version]);
+  await assert.rejects(join(null),/restricted/);
+  await assert.rejects(joinFreestyle(null),/restricted/);
+  const anonymous=crypto.randomUUID();
+  await db.query('insert into auth.users(id,is_anonymous) values($1,true)',[anonymous]);
+  await assert.rejects(join(anonymous),/restricted/);
+  await assert.rejects(joinFreestyle(anonymous),/restricted/);
   assert.equal((await join(a)).queued,true);
   assert.equal((await join(a,5,true)).queued,false);
   await join(a);let g=(await join(b)).game;
@@ -66,6 +73,10 @@ try{
   await db.query("update auth.users set banned_until=now()+interval '1 day' where id=$1",[c]);
   await assert.rejects(state(c,bot.id),/restricted/);await assert.rejects(join(c),/restricted/);
   await assert.rejects(as(c,'select public.online_disconnect($1)as data',[bot.id]),/restricted/);
-  await db.exec('set role anon');await assert.rejects(db.query('select public.online_state($1)',[g.id]),/permission denied/);await db.exec('reset role');
+  await db.exec('set role anon');
+  await assert.rejects(db.query('select public.online_state($1)',[g.id]),/permission denied/);
+  await assert.rejects(db.query('select public.online_matchmake(5,false)'),/permission denied/);
+  await assert.rejects(db.query("select public.online_matchmake(5,false,'freestyle')"),/permission denied/);
+  await db.exec('reset role');
   console.log('PASS transport: authenticated pairing/cancel/rejoin, participant-only live reads, heartbeat/version isolation, no late revival, minimal deltas, completed reviews, exact bot delays, trusted expiry escalation, moderation and guest permissions.');
 }catch(error){console.error(error.message,error.where??'');process.exitCode=1;}finally{await db.close();await vite.close();}

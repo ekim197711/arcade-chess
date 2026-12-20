@@ -1,0 +1,9 @@
+.app-shell[data-screen] > main.public-legal-main { overflow: auto; }
+.public-legal-page { max-width: 72ch; margin-inline: auto; padding: 6px 0 28px; color: var(--text-primary); overflow-wrap: anywhere; }
+.public-legal-page :is(h1, h2, h4) { font-family: inherit; line-height: 1.25; text-shadow: none; }
+.public-legal-page h1 { font-size: clamp(26px, 5vw, 42px); margin: 12px 0 20px; }
+.public-legal-page :is(h2, h4) { font-size: 19px; margin: 24px 0 8px; }
+.public-legal-page p { font-size: 15px; line-height: 1.65; color: var(--text-secondary); margin: 0 0 12px; }
+.public-legal-page a, .site-footer .legal-links a { color: var(--accent-info); text-decoration: underline; }
+.public-legal-page .signup-disclaimer { margin: 0; padding: 0; background: none; border: 0; }
+.site-footer .legal-links { display: flex; gap: 10px; }

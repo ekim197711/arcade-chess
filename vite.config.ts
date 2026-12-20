@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, relative, isAbsolute } from 'node:path';
 import { createBuildInfo } from './scripts/buildInfo.ts';
+import { OPENING_COURSE } from './src/openingCourse.ts';
 
 const appBuild = createBuildInfo(fileURLToPath(new URL('.', import.meta.url)));
 
@@ -87,5 +88,6 @@ export default defineConfig({
     __APP_BUILD__: JSON.stringify(appBuild),
     __BOSS_PORTRAITS__: JSON.stringify(bossPortraits),
     __BOARD_SOUND_THEMES__: JSON.stringify(boardSoundThemes),
+    __OPENING_COURSE__: JSON.stringify(OPENING_COURSE),
   },
 });

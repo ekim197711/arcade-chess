@@ -1,13 +1,17 @@
 .cookie-notice {
+  --cookie-notice-gap: 20px;
+  --cookie-notice-left: max(var(--cookie-notice-gap), env(safe-area-inset-left));
+  --cookie-notice-bottom: max(var(--cookie-notice-gap), env(safe-area-inset-bottom));
   position: fixed;
   z-index: 45;
-  left: max(20px, env(safe-area-inset-left));
-  bottom: max(20px, env(safe-area-inset-bottom));
+  left: var(--cookie-notice-left);
+  bottom: var(--cookie-notice-bottom);
   display: flex;
   gap: 20px;
-  width: min(590px, calc(100vw - 40px));
-  max-height: calc(100dvh - 40px);
+  width: min(590px, calc(100vw - var(--cookie-notice-left) - max(var(--cookie-notice-gap), env(safe-area-inset-right))));
+  max-height: calc(100dvh - var(--cookie-notice-bottom) - max(var(--cookie-notice-gap), env(safe-area-inset-top)));
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 26px;
   border: 1px solid #3a4865;
   border-radius: 18px;
@@ -16,7 +20,6 @@
   color: #f1f5ff;
   font-family: "Space Grotesk", sans-serif;
   text-align: left;
-  animation: cookie-notice-enter 300ms ease-out both;
 }
 .cookie-notice::before {
   content: "";
@@ -64,9 +67,8 @@
 .cookie-notice-launcher { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 0; background: transparent; color: inherit; font-size: 10px; }
 .cookie-notice-launcher:hover { color: #d8ff81; }
 .cookie-notice button:focus-visible, .cookie-notice-launcher:focus-visible, .cookie-notice:focus-visible { outline: 2px solid #76e7ff; outline-offset: 4px; }
-@keyframes cookie-notice-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 520px) {
-  .cookie-notice { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px; gap: 10px; }
+  .cookie-notice { --cookie-notice-gap: 12px; padding: 20px; gap: 10px; }
   .cookie-notice-art { flex-basis: 36px; }
   .cookie-notice-art svg { width: 30px; }
   .cookie-notice-art span { font-size: 7px; letter-spacing: 0; }
@@ -75,4 +77,3 @@
   .cookie-notice-bottom { gap: 8px; }
   .cookie-notice-actions { justify-content: space-between; width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .cookie-notice { animation: none; } }

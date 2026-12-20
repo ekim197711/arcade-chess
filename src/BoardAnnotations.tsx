@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { Color, Square } from "./chess";
+import type { Color, Move, Square } from "./chess";
 import "./boardAnnotations.css";
 
 type Arrow = { from: Square; to: Square };
 type Gesture = { id: number; from: Square; to: Square | null };
 
-export function BoardAnnotations({ color, positionKey, onCancelPremoves }: {
-  color: Color; positionKey: string; onCancelPremoves?: () => void;
+export function BoardAnnotations({ color, positionKey, coordinates = true, onCancelPremoves, suggestion }: {
+  color: Color; coordinates?: boolean; positionKey: string; onCancelPremoves?: () => void;
+  suggestion?: Pick<Move, "from" | "to" | "san">;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -14,6 +15,7 @@ export function BoardAnnotations({ color, positionKey, onCancelPremoves }: {
   const [arrows, setArrows] = useState<Arrow[]>([]);
   const [draft, setDraft] = useState<Arrow | null>(null);
   const marker = `thought-arrow-${useId().replace(/:/g, "")}`;
+  const guideMarker = `${marker}-guide`;
 
   useEffect(() => {
     const board = svg.current?.parentElement;
@@ -96,16 +98,27 @@ export function BoardAnnotations({ color, positionKey, onCancelPremoves }: {
     const file = square.charCodeAt(0) - 97, rank = Number(square[1]) - 1;
     return { x: (color === "w" ? file : 7 - file) + .5, y: (color === "w" ? 7 - rank : rank) + .5 };
   };
-  const draw = (arrow: Arrow, preview: boolean) => {
+  const draw = (arrow: Arrow, className: string, label: string, markerId = marker) => {
     const from = center(arrow.from), to = center(arrow.to);
-    return <g key={`${arrow.from}:${arrow.to}`} className={preview ? "board-arrow-preview" : "board-thought-arrow"}
-      role="img" aria-label={`${preview ? "Drawing" : "Arrow"} from ${arrow.from} to ${arrow.to}`} data-from={arrow.from} data-to={arrow.to}>
-      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} markerEnd={`url(#${marker})`} />
+    return <g key={`${className}:${arrow.from}:${arrow.to}`} className={className}
+      role="img" aria-label={`${label} from ${arrow.from} to ${arrow.to}`} data-from={arrow.from} data-to={arrow.to}>
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} markerEnd={`url(#${markerId})`} />
     </g>;
   };
   return <svg ref={svg} className="board-annotations" viewBox="0 0 8 8" role="group" aria-label="Board analysis arrows">
-    <defs><marker id={marker} viewBox="0 0 1 1" refX=".85" refY=".5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0 L1 .5 L0 1 Z" /></marker></defs>
-    {arrows.map(arrow => draw(arrow, false))}
-    {draft && draw(draft, true)}
+    <defs>
+      <marker id={marker} viewBox="0 0 1 1" refX=".85" refY=".5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0 L1 .5 L0 1 Z" /></marker>
+      {suggestion && <marker id={guideMarker} className="board-guidance-arrow" viewBox="0 0 1 1" refX=".85" refY=".5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0 L1 .5 L0 1 Z" /></marker>}
+    </defs>
+    {coordinates && <g aria-hidden="true">{Array.from({length:8}, (_, i) => {
+      const ink = (dark: boolean) => ({fill: dark ? "white" : "black", stroke: dark ? "black" : "white"});
+      return <g key={i}>
+        <text className="edge-label" x={.025} y={i+.17} {...ink(i%2===1)}>{color==="w" ? 8-i : i+1}</text>
+        <text className="edge-label" x={i+.025} y={7.96} {...ink(i%2===0)}>{String.fromCharCode(97+(color==="w"?i:7-i))}</text>
+      </g>;
+    })}</g>}
+    {suggestion && draw(suggestion, "board-guidance-arrow", `Best move ${suggestion.san}`, guideMarker)}
+    {arrows.map(arrow => draw(arrow, "board-thought-arrow", "Arrow"))}
+    {draft && draw(draft, "board-arrow-preview", "Drawing")}
   </svg>;
 }

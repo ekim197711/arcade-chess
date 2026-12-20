@@ -1,3 +1,5 @@
+import { BoardAnnotations } from "./BoardAnnotations";
+import { useBoardView } from "./BoardView";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Chess, type Square } from "./chess";
 import { BoardSquare, BoardPanel } from "./BoardShared";
@@ -78,8 +80,9 @@ export default function AstroidSolver({ accountId, theme, light, dark, onClose, 
     if (candidates.some(candidate => candidate.promotion) && !choice) { setPromotion({ from, to, ...point }); return; }
     commit(attemptAstroidMove(active, { from, to, promotion: choice }, performance.now()));
   }
-  const files = trap?.side === "b" ? "hgfedcba" : "abcdefgh";
-  const ranks = trap?.side === "b" ? "12345678" : "87654321";
+  const {view, flip} = useBoardView(trap?.side === "b" ? "b" : "w");
+  const files = view === "b" ? "hgfedcba" : "abcdefgh";
+  const ranks = view === "b" ? "12345678" : "87654321";
   const destinations = board && selected ? board.moves({ square: selected, verbose: true }).map(move => move.to) : [];
 
   return <div className="astroid-solver">
@@ -94,6 +97,7 @@ export default function AstroidSolver({ accountId, theme, light, dark, onClose, 
         <div className="astroid-board-frame">
           <div className="astroid-ranks" aria-hidden="true">{[...ranks].map(rank => <span key={rank}>{rank}</span>)}</div>
           <div className="astroid-board chessboard" role="group" aria-label="Astroid trap chessboard" style={{ "--board-square-light": light, "--board-square-dark": dark } as CSSProperties}>
+            <BoardAnnotations color={view} positionKey={run.fen} />
             {[...ranks].flatMap(rank => [...files].map(file => {
               const square = `${file}${rank}` as Square; const piece = board!.get(square);
               const isLight = (file.charCodeAt(0) - 97 + Number(rank)) % 2 === 0;
@@ -108,7 +112,7 @@ export default function AstroidSolver({ accountId, theme, light, dark, onClose, 
           </div>
           <div className="astroid-files" aria-hidden="true">{[...files].map(file => <span key={file}>{file}</span>)}</div>
         </div>
-        <BoardPanel className="astroid-mission-panel">
+        <BoardPanel className="astroid-mission-panel">{flip}
           {playing ? <><p className="section-kicker">TRAP {run.trap + 1} / 3</p><h2>{trap!.side === "w" ? "White" : "Black"} to move</h2><p>Find checkmate in one move.</p><TrapTimer key={run.deadline} deadline={run.deadline} onExpire={() => { const active = current.current; if (active) { const next = expireAstroidRun(active, performance.now()); if (next !== active) commit(next); } }} /><AstroidScene color={boss!.color} /><p className="astroid-control-note">Click a piece, then a destination. You can also drag, or use Tab and Enter.</p></> : <div className="astroid-outcome" tabIndex={-1} ref={result}>
             <AstroidScene key={`${run.boss}-${run.trap}-${run.phase}`} color={boss!.color} outcome={won ? "win" : "loss"} />
             <h2 role="status">{run.phase === "complete" ? "Sector cleared!" : won ? "Asteroid destroyed!" : "Ship destroyed!"}</h2>

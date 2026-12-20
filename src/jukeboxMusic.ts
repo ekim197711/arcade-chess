@@ -1,7 +1,9 @@
-import { JUKEBOX_TRACKS, musicSource, type MusicTrack } from "./jukeboxTracks.ts";
-export type { MusicTrack } from "./jukeboxTracks.ts";
+import { JUKEBOX_TRACKS, OUTCOME_TRACKS, musicSource, type MusicTrack, type OutcomeTrack } from "./jukeboxTracks.ts";
 
-/** One player for the app; songs advance only at their end or an explicit skip. */
+export type MusicCue = { id: string; track: OutcomeTrack };
+type Song = { id: string; title: string };
+
+/** Reuse one player. Preserve menu positions and play each match cue at most once. */
 export function createJukebox(createAudio: () => HTMLAudioElement = () => new Audio(), isHidden: () => boolean = () => document.hidden, random: () => number = Math.random) {
   let audio: HTMLAudioElement | null = null;
   let scene: MusicTrack = "home";
@@ -9,36 +11,63 @@ export function createJukebox(createAudio: () => HTMLAudioElement = () => new Au
   let wanted = false;
   let attempt = 0;
   let pending = false;
-  let selected: typeof JUKEBOX_TRACKS[number] | undefined;
-  const cursors = new Map<MusicTrack, number>();
+  let selected: Song | undefined;
+  let menuScene: MusicTrack | undefined;
+  let playingCue: string | undefined;
+  const heardCues = new Set<string>();
+  const menus = new Map<MusicTrack, { cursor: number; time: number }>();
   const listeners = new Set<() => void>();
 
-  function select(advance: boolean) {
-    const tracks = JUKEBOX_TRACKS.filter(track => track.scene === scene);
-    const previous = cursors.get(scene);
-    const cursor = previous === undefined ? Math.floor(random() * tracks.length) : (previous + (advance ? 1 : 0)) % tracks.length;
-    cursors.set(scene, cursor);
-    selected = tracks[cursor];
+  function resetPlayRequest() {
+    attempt++;
+    pending = false;
+  }
+
+  function rememberPosition() {
+    if (audio && menuScene) {
+      const position = menus.get(menuScene);
+      if (position) position.time = audio.ended ? 0 : audio.currentTime;
+    }
+  }
+
+  function select(song: Song, time = 0) {
+    resetPlayRequest();
+    selected = song;
     if (audio) {
       audio.pause();
-      audio.src = musicSource(selected.id);
+      audio.src = musicSource(song.id);
       audio.load();
+      if (time > 0) audio.currentTime = time;
     }
     listeners.forEach(listener => listener());
   }
+
+  function selectMenu(advance = false) {
+    const tracks = JUKEBOX_TRACKS.filter(track => track.scene === scene);
+    const previous = menus.get(scene);
+    const cursor = previous === undefined ? Math.floor(random() * tracks.length) : (previous.cursor + Number(advance)) % tracks.length;
+    const time = advance ? 0 : previous?.time ?? 0;
+    menuScene = scene;
+    playingCue = undefined;
+    menus.set(scene, { cursor, time });
+    select(tracks[cursor], time);
+  }
+
   function play() {
     if (!audio || !wanted || isHidden() || pending || (!audio.paused && !audio.ended)) return;
     const request = ++attempt;
     pending = true;
     void audio.play().catch(() => {
-      // Autoplay may be blocked. The next user gesture can retry this song.
+      // Browsers can defer autoplay until the next user gesture.
     }).finally(() => {
       if (request === attempt) pending = false;
     });
   }
-  function start(nextScene: MusicTrack = scene) {
+
+  function start(nextScene: MusicTrack = scene, cue?: MusicCue) {
     if (isHidden()) return;
     wanted = true;
+    scene = nextScene;
     if (!audio) {
       audio = createAudio();
       audio.loop = false;
@@ -46,34 +75,45 @@ export function createJukebox(createAudio: () => HTMLAudioElement = () => new Au
       audio.volume = .3 * volume;
       audio.addEventListener("ended", () => {
         if (!wanted || isHidden()) return;
-        pending = false;
-        select(true);
+        selectMenu(!playingCue);
         play();
       });
+      audio.addEventListener("error", () => {
+        if (playingCue && wanted && !isHidden()) {
+          selectMenu();
+          play();
+        }
+      });
     }
-    if (!selected || scene !== nextScene) {
-      attempt++;
-      pending = false;
-      scene = nextScene;
-      select(true);
+    if (cue && !heardCues.has(cue.id)) {
+      rememberPosition();
+      heardCues.add(cue.id);
+      playingCue = cue.id;
+      menuScene = undefined;
+      select(OUTCOME_TRACKS[cue.track]);
+    } else if (!playingCue || playingCue !== cue?.id) {
+      if (menuScene !== scene || audio.ended) {
+        rememberPosition();
+        selectMenu(audio.ended && menuScene === scene);
+      }
     } else if (audio.ended) {
-      select(true);
+      selectMenu();
     }
     play();
   }
+
   function stop() {
     wanted = false;
-    attempt++;
-    pending = false;
+    resetPlayRequest();
     audio?.pause();
   }
+
   return {
     start, stop,
     next(nextScene: MusicTrack = scene) {
-      if (!selected || nextScene !== scene) { start(nextScene); return; }
-      attempt++;
-      pending = false;
-      select(true);
+      if (!selected || nextScene !== menuScene) { start(nextScene); return; }
+      scene = nextScene;
+      selectMenu(true);
       wanted = true;
       play();
     },

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir,writeFile,rm } from 'node:fs/promises';
 import { createServer } from 'vite';
 import { chromium } from 'file:///C:/Users/mikem/AppData/Local/npm-cache/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs';
@@ -12,7 +13,8 @@ const consentKey='arcade-gambit-analytics-consent-v1';
 const create=dev=>createServer({define:{'import.meta.env.VITE_GA_DEV_MEASUREMENT_ID':JSON.stringify(dev),'import.meta.env.VITE_GA_MEASUREMENT_ID':JSON.stringify('G-PROD123456')},server:{host:'127.0.0.1',port:0,open:false}});
 const server=await create(measurementId); let browser,disabledServer;
 try {
-  await server.listen(); browser=await chromium.launch({channel:'msedge',headless:true});
+  const brave='C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe';
+  await server.listen(); browser=await chromium.launch(existsSync(brave)?{executablePath:brave}:{channel:'msedge'});
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage(); const errors=[];let tagLoads=0;
   page.on('pageerror',e=>errors.push(e.message));
@@ -77,6 +79,26 @@ try {
   }
   await page.screenshot({path:'.tmp/analytics-consent-mobile.png',fullPage:true});
   assert.deepEqual(errors,[]);
+
+  // The full app's CSS must keep the notice reachable when it is reopened with details.
+  const arcade=await context.newPage();
+  await arcade.setViewportSize({width:844,height:390});
+  await arcade.goto(server.resolvedUrls.local[0]);
+  await arcade.getByRole('button',{name:'Cookies & storage'}).click();
+  const notice=arcade.locator('#cookie-notice');
+  for(const [width,height] of [[844,390],[390,320],[320,640]]){
+    await arcade.setViewportSize({width,height});
+    const box=await notice.boundingBox();
+    assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height, `notice fits ${width}×${height}`);
+    assert.equal(await notice.evaluate(el=>getComputedStyle(el).opacity),'1','notice is visible immediately');
+    const heading=await notice.getByRole('heading').boundingBox();
+    assert(heading&&heading.y>=box.y&&heading.y+heading.height<=box.y+box.height,'heading is visible on reopening');
+  }
+  await arcade.setViewportSize({width:844,height:390});
+  await notice.getByRole('button',{name:'Necessary only',exact:true}).click();
+  assert.equal(await notice.count(),0);
+  await arcade.close();
+
   disabledServer=await create('');await disabledServer.listen();
   const disabled=await context.newPage();let accidentalLoads=0;
   await disabled.route('https://www.googletagmanager.com/**',route=>{accidentalLoads++;return route.abort();});

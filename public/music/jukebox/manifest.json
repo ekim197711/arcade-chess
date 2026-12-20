@@ -58,5 +58,15 @@
     "src": "/music/jukebox/soft-focus.mp3",
     "peak": 0.48,
     "rms": 0.0538
+  },
+  {
+    "id": "after-the-last-tram",
+    "title": "After the Last Tram",
+    "scene": "home",
+    "bpm": 96,
+    "duration": 154,
+    "src": "/music/jukebox/after-the-last-tram.mp3",
+    "peak": 0.3316,
+    "rms": 0.067
   }
 ]

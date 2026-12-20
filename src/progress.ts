@@ -1,5 +1,12 @@
 import type { PlayMode } from "./chess";
 
+export const learningProgressKeys = {
+  lessons: (accountId: string) => `arcade-chess-lessons-v1:${accountId}`,
+  openings: (accountId: string) => `arcade-opening-badges-v1:${accountId}`,
+  gambits: (accountId: string) => `arcade-gambit-training-v1:${accountId}`,
+  gambitsPlayed: (accountId: string) => `arcade-gambit-training-played-v1:${accountId}`,
+};
+
 export type Progress = {
   wins: number;
   losses: number;

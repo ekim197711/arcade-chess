@@ -1,3 +1,4 @@
+import { useBoardView } from "./BoardView";
 import { useId, useMemo, type CSSProperties } from "react";
 import { Chess, type Color, type Square } from "./chess";
 import { PieceArtwork, type PieceStyle } from "./PieceArtwork";
@@ -7,6 +8,7 @@ import { BoardAnnotations } from "./BoardAnnotations";
 export function FinalPositionBoard({ pgn, color, theme, light, dark }: {
   pgn: string; color: Color; theme: PieceStyle; light: string; dark: string;
 }) {
+  const {view, flip} = useBoardView(color);
   const title = useId();
   const { game, last } = useMemo(() => {
     const position = new Chess();
@@ -15,15 +17,15 @@ export function FinalPositionBoard({ pgn, color, theme, light, dark }: {
   }, [pgn]);
   const checkmate = game.isCheckmate();
   return <section className="final-position" aria-labelledby={title}>
-    <h2 id={title}>Final position</h2>
+    <h2 id={title}>Final position</h2>{flip}
     {checkmate && <p className="final-position-caption">{game.turn() === "w" ? "White" : "Black"} is checkmated.</p>}
     <div className="final-position-frame">
       <div className="review-board chessboard" role="group" aria-label="Final chessboard"
         style={{ "--board-square-light": light, "--board-square-dark": dark } as CSSProperties}>
-        <BoardAnnotations color={color} positionKey={game.fen()} />
+        <BoardAnnotations color={view} positionKey={game.fen()} />
         {Array.from({ length: 64 }, (_, index) => {
           const row = Math.floor(index / 8), column = index % 8;
-          const square = `${String.fromCharCode(97 + (color === "w" ? column : 7 - column))}${color === "w" ? 8 - row : row + 1}` as Square;
+          const square = `${String.fromCharCode(97 + (view === "w" ? column : 7 - column))}${view === "w" ? 8 - row : row + 1}` as Square;
           const piece = game.get(square);
           const lastMove = square === last?.from || square === last?.to;
           const mated = checkmate && piece?.type === "k" && piece.color === game.turn();
