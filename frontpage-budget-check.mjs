@@ -35,7 +35,7 @@ try {
       if (failReads && url.pathname.startsWith('/rest/')) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Unavailable"}' });
       let data;
       if (url.pathname.endsWith('/player_progress')) data = { progress: {} };
-      else if (url.pathname.endsWith('/online_players')) data = { rating: 1200 };
+      else if (url.pathname.endsWith('/online_players')) data = { rating: 1200, alias: 'RookRanger', nationality: 'DK' };
       else if (url.pathname.endsWith('/player_games')) {
         assert.equal(url.searchParams.get('limit'), '50');
         const offset = Number(url.searchParams.get('offset') ?? 0);
@@ -63,20 +63,22 @@ try {
     }, { user, history });
     await page.clock.install();
     try {
-      const homeLoaded = page.waitForResponse(response => response.url().includes('/online_games') && response.url().includes('result=is.null'));
+      const homeLoaded = page.waitForResponse(response => failReads ? response.url().includes('/online_players')
+        : response.url().includes('/online_games') && response.url().includes('result=is.null'));
       await page.goto(server.resolvedUrls.local[0]);
       await page.clock.runFor(1000);
       await page.getByRole('button', { name: 'Your games', exact: true }).first().waitFor();
       await homeLoaded;
       assert.equal(await page.locator('.history-page').count(), 0, 'history rows are absent from home');
-      assert.equal(requests.length, 4, 'home uses four bounded reads with online history deferred');
+      const homeReads = failReads ? 3 : 4;
+      assert.equal(requests.length, homeReads, 'the active-match read requires a loaded profile');
       await page.getByRole('button', { name: 'Your games', exact: true }).first().click();
       const card = page.locator('.history-page');
       const refresh = card.getByRole('button', { name: 'Refresh saved data', exact: true });
       await refresh.waitFor();
       await page.waitForFunction(() => ![...document.querySelectorAll('button')].some(button => button.textContent === 'Refresh saved data' && button.disabled));
       await page.waitForTimeout(150);
-      assert.equal(requests.length, 5, 'home plus explicit history visit uses five bounded reads');
+      assert.equal(requests.length, homeReads + 1, 'explicit history visit adds one bounded read');
       assert.equal(heartbeats, 1, 'one separate presence heartbeat also resolves the account role');
       assert.equal(settingsPreferenceReads,0,'home never loads social preferences');
       assert.equal(saves, 0, '600 cached games are not uploaded on home');

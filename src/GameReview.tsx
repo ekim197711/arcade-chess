@@ -7,7 +7,8 @@ import { PromotionMenu, type PromotionPosition } from "./PromotionMenu";
 import { bookMarks, situation } from "./reviewBook";
 import { BookOpen, Hourglass, SkipBack, SkipForward, ChevronLeft, ChevronRight, Play, Pause } from "lucide-react";
 import { NotationText } from "./ChessNotation";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { PlayerName } from "./PlayerIdentity";
 import { Chess, type Move, type Square } from "./chess";
 import type { MoveAnalysis } from "./bot";
 import { useGameAnalysis } from "./useGameAnalysis";
@@ -58,6 +59,9 @@ type Props = {
   opponentKind?: "human" | "bot";
   closeLabel?: string;
   playerName: string;
+  playerNationality?: string | null;
+  opponentNationality?: string | null;
+  postGameAction?: ReactNode;
   theme: PieceStyle;
   color: PieceColor;
   light: string;
@@ -68,7 +72,7 @@ type Props = {
   timingSource?: "server" | "device";
 };
 
-export function GameReview({ pgn, opponent, opponentElo, opponentKind = "bot", closeLabel = "Back to home", playerName, theme, color, light, dark, onClose, onMoveSound, moveTimesMs, timingSource = "device" }: Props) {
+export function GameReview({ pgn, opponent, opponentElo, opponentKind = "bot", closeLabel = "Back to home", playerName, playerNationality, opponentNationality, postGameAction, theme, color, light, dark, onClose, onMoveSound, moveTimesMs, timingSource = "device" }: Props) {
   const [reviewTab, setReviewTab] = useState("board");
   const [preferences, setPreferences] = useState(() => readReviewPreferences(theme));
   const { showMoveAccuracy, showMoveTime, eventMode, moveSeconds, specialMoveSeconds, showCoordinates, theme: reviewTheme, boardWidth } = preferences;
@@ -364,7 +368,7 @@ export function GameReview({ pgn, opponent, opponentElo, opponentKind = "bot", c
           <div className="review-player-headings" aria-label="Move columns">
             {(["w", "b"] as const).map((side) => <div key={side}>
               <span className="review-player-role">{side === color ? "USER" : opponentKind === "human" ? "OPPONENT" : "BOSS"} / {side === "w" ? "White" : "Black"}</span>
-              <strong>{side === color ? playerName : opponent}</strong>
+              <strong><PlayerName name={side === color ? playerName : opponent} nationality={side === color ? playerNationality : opponentNationality} /></strong>
             </div>)}
           </div>
           <nav ref={list} className="review-moves" data-expanded={showMoveAccuracy || showMoveTime} aria-label="Review move list">
@@ -572,6 +576,7 @@ export function GameReview({ pgn, opponent, opponentElo, opponentKind = "bot", c
       </section>
       <section className="review-assistance" aria-labelledby="review-assistance-title">
         <h3 id="review-assistance-title">Assistance assessment</h3>
+        {postGameAction && <div className="review-controls">{postGameAction}</div>}
         <div className="review-assistance-grid">
           {([color, color === "w" ? "b" : "w"] as const).map((side) => {
             const agreement = reviewEngineAgreement(moves, analyses, side);
@@ -583,7 +588,7 @@ export function GameReview({ pgn, opponent, opponentElo, opponentKind = "bot", c
             const sideTimes = timings.filter((time, index): time is number => time !== null && moves[index].color === side).sort((a, b) => a - b);
             const medianTime = sideTimes.length ? (sideTimes[Math.floor((sideTimes.length - 1) / 2)] + sideTimes[Math.floor(sideTimes.length / 2)]) / 2 : null;
             return <article key={side} aria-label={`${isPlayer ? "Player" : opponentKind === "human" ? "Opponent" : "Bot"} assistance assessment`}>
-              <h4>{isPlayer ? playerName : opponent} / {side === "w" ? "White" : "Black"}</h4>
+              <h4><PlayerName name={isPlayer ? playerName : opponent} nationality={isPlayer ? playerNationality : opponentNationality} /> / {side === "w" ? "White" : "Black"}</h4>
               <p className={`review-assistance-verdict assistance-${tone}`}><Icon size={22} aria-hidden="true" />{isHuman ? assessment.label : "Known automated opponent"}</p>
               <p className="review-note">{isHuman ? assessment.level === "insufficient" ? "At least 12 analyzed positions after the opening are needed. Forced play, checks and reduced endgames are excluded." : "Heuristic pattern assessment, not a cheating verdict or a probability. A green check means few indicators, not proof of unassisted play." : "This is the built-in bot, so automated play is expected."}</p>
               {isHuman && assessment.signals.length > 0 && <ul className="review-assistance-signals">{assessment.signals.map(signal => <li key={signal}>{signal}</li>)}</ul>}

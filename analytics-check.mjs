@@ -99,6 +99,23 @@ try {
   assert.equal(await notice.count(),0);
   await arcade.close();
 
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 640 }]) {
+    const fresh = await browser.newContext({ viewport });
+    try {
+      await fresh.route('https://www.googletagmanager.com/**', route => route.abort());
+      const home = await fresh.newPage();
+      await home.goto(server.resolvedUrls.local[0]);
+      const popup = home.locator('#cookie-notice');
+      await popup.waitFor({ state: 'visible' });
+      assert.match(await popup.innerText(), /cookies/i);
+      assert.match(await popup.innerText(), /analytics/i);
+      await popup.getByRole('button', { name: 'Allow analytics', exact: true }).click();
+      await popup.waitFor({ state: 'hidden' });
+      await home.reload();
+      assert.equal(await popup.count(), 0, 'accepted notice stays dismissed on reload');
+    } finally { await fresh.close(); }
+  }
+
   disabledServer=await create('');await disabledServer.listen();
   const disabled=await context.newPage();let accidentalLoads=0;
   await disabled.route('https://www.googletagmanager.com/**',route=>{accidentalLoads++;return route.abort();});

@@ -14,6 +14,15 @@ for(const [width,height]of [[1440,900],[1024,600],[390,844],[320,640]]){
  await page.screenshot({path:`.tmp/frontpage-cards-${width}.png`,fullPage:true});
  for(const [title,mode]of [['Standard boss ladder','standard'],['Freestyle boss ladder','freestyle']]){await page.getByRole('button',{name:title,exact:true}).click();await page.locator('.boss-select-page').waitFor();assert.equal(await page.locator('#play-mode').inputValue(),mode);await page.goto(url+'#home');await page.locator('.home-launchpad').waitFor();}
  for(const [title,route]of [['Chess Lessons','lessons'],['Learn openings','openings'],['Gambit Academy','gambits']]){await page.getByRole('button',{name:title,exact:true}).click();await page.locator(`.app-shell[data-screen="${route}"]`).waitFor();await page.goto(url+'#home');await page.locator('.home-launchpad').waitFor();}
+ const navigation=page.getByRole('navigation',{name:'Main navigation'});
+ assert.deepEqual(await navigation.locator('button, a').allTextContents(),['Play human','Boss ladder','Learn chess','Gambits','Your games']);
+ for(const [title,route]of [['Learn chess','lessons'],['Gambits','gambits']]){
+  const link=navigation.getByRole('link',{name:title,exact:true});const box=await link.boundingBox();
+  assert(box&&box.x>=0&&box.x+box.width<=width&&box.y>=0&&box.y+box.height<=height,`${title} fits ${width}×${height}`);
+  await link.click();await page.locator(`.app-shell[data-screen="${route}"]`).waitFor();
+  assert.equal(await link.getAttribute('aria-current'),'page');
+  await page.getByRole('link',{name:'Arcade Gambit home'}).click();await page.locator('.home-launchpad').waitFor();
+ }
  await page.getByRole('button',{name:/Freestyle 960/,exact:true}).click();assert.equal(await page.getByRole('button',{name:/Start .* minute Freestyle game against a human/}).count(),4);
  await page.getByRole('button',{name:'Start 5 minute Freestyle game against a human',exact:true}).click();assert.equal(new URL(page.url()).hash,'#online/new/5/freestyle');console.log('PASS direct play cards, both human variants, retired route and scrolling layout',width,height);
 }

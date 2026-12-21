@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { supabase, supabaseConfiguration } from "./supabase";
 import type { SignupPlan } from "./SignupPlans";
+import { IdentityFields } from "./PlayerIdentity";
+import { aliasFormatError } from "./playerIdentityRules";
 import "./emailAuth.css";
 
 export function EmailAuth({ termsAccepted, plan, recovery = false, onComplete }: {
@@ -14,7 +16,8 @@ export function EmailAuth({ termsAccepted, plan, recovery = false, onComplete }:
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [playerName, setPlayerName] = useState("");
+  const [alias, setAlias] = useState("");
+  const [nationality, setNationality] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -51,14 +54,24 @@ export function EmailAuth({ termsAccepted, plan, recovery = false, onComplete }:
         if (error) throw error;
         setMessage("If an account exists for this email, you will receive a password reset link.");
       } else if (mode === "signup") {
+        const invalid = aliasFormatError(alias);
+        if (invalid) { setMessage(invalid); return; }
+        const localPart = email.trim().split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+        const chosen = alias.trim();
+        if (localPart.length >= 3 && chosen.toLowerCase().replace(/[^a-z0-9]/g, "").includes(localPart)) {
+          setMessage("Choose an alias that does not include your email.");
+          return;
+        }
+        const { error: aliasError } = await supabase.rpc("check_player_alias", { p_alias: chosen, p_nationality: nationality });
+        if (aliasError) { setMessage(["23505", "22023"].includes(aliasError.code) ? aliasError.message : "Could not check that alias. Please try again."); return; }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(), password,
-          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}`, data: { arcade_plan: plan, ...(playerName.trim() ? { full_name: playerName.trim() } : {}) } },
+          options: { emailRedirectTo: window.location.origin, data: { arcade_plan: plan, arcade_alias: chosen, arcade_nationality: nationality } },
         });
         if (error) throw error;
         setPassword("");
         if (data.session) onComplete();
-        else setMessage("Check your email for a confirmation link, then return here to sign in.");
+        else setMessage("Check your email for a confirmation link. You’ll finalize your public profile after confirming.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
@@ -73,9 +86,7 @@ export function EmailAuth({ termsAccepted, plan, recovery = false, onComplete }:
   return <form className="email-auth" onSubmit={(event) => void submit(event)}>
     <h3>{recovery ? "Choose a new password" : mode === "signup" ? "Create an account with email" : mode === "reset" ? "Reset your password" : "Sign in with email"}</h3>
     <fieldset disabled={busy}>
-      {!recovery && mode === "signup" && <label htmlFor="auth-name">Player name (optional)
-        <input id="auth-name" autoComplete="nickname" maxLength={40} value={playerName} onChange={event => setPlayerName(event.target.value)} />
-      </label>}
+      {!recovery && mode === "signup" && <IdentityFields alias={alias} nationality={nationality} onAlias={setAlias} onNationality={setNationality} />}
       {!recovery && <label htmlFor="auth-email">Email
         <input id="auth-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
       </label>}

@@ -4,12 +4,15 @@ import { supabase } from "./supabase";
 import { roleLabel, type AppRole } from "./useAdministration";
 import "./administration.css";
 import { BuildVersion } from "./BuildVersion";
+import { PlayerName } from "./PlayerIdentity";
+import { reportReasons } from "./PlayerReport";
 
 type Statistics = { users: number; online: number; games: { today: number; hour: number; week: number; month: number }; asOf: string };
-type ManagedUser = { id: string; email: string; name?: string; role: AppRole; verified: boolean; status: "active" | "banned" | "suspended"; until?: string | null; reason?: string | null };
+type ManagedUser = { id: string; alias: string; nationality: string | null; role: AppRole; verified: boolean; status: "active" | "banned" | "suspended"; until?: string | null; reason?: string | null };
 
 export function Administration({ userId, role }: { userId?: string; role: AppRole | null }) {
   const [section, setSection] = useState("overview");
+  const [target, setTarget] = useState("");
   const [statistics, setStatistics] = useState<Statistics | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -48,7 +51,7 @@ export function Administration({ userId, role }: { userId?: string; role: AppRol
     </div>
     {!allowed ? <p role="status">{!userId ? "Sign in with an administrator account to view statistics." : role === "user" ? "Administrator access is required to view this page." : "Checking administrator access. If this continues, check your connection and reload the page."}</p> : <>
       <p className="admin-role">{roleLabel(role!)}</p>
-      <nav className="arena-segmented admin-screen-tabs" aria-label="Administration sections">{[["overview", "Overview"], ["users", "Users"], ["release", "Build information"]].map(([id, label]) => <button key={id} aria-pressed={section === id} onClick={() => setSection(id!)}>{label}</button>)}</nav>
+      <nav className="arena-segmented admin-screen-tabs" aria-label="Administration sections">{[["overview", "Overview"], ["users", "Users"], ["reports", "Player reports"], ["release", "Build information"]].map(([id, label]) => <button key={id} aria-pressed={section === id} onClick={() => setSection(id!)}>{label}</button>)}</nav>
       <div hidden={section !== "release"}><BuildVersion /></div>
       <div hidden={section !== "overview"}>
       {error && <p role="alert">{error}</p>}
@@ -65,14 +68,75 @@ export function Administration({ userId, role }: { userId?: string; role: AppRol
       </>}
       <p className="admin-note">Online now counts signed-in users active in a visible tab within the last 90 seconds, once per account. Total users includes unconfirmed signups and excludes deleted accounts.</p>
       <p className="admin-note">Game totals count completed Standard, Freestyle, human and practice bot games saved to the server. Each match counts once. Debug games and guest games stored only on a device are excluded. Today starts at midnight in Europe/Copenhagen; week and month mean the last 7 and 30 days.</p>
-      </div><div hidden={section !== "users"}><AdministratorManagement userId={userId!} /></div>
+      </div>
+      {section === "users" && <AdministratorManagement userId={userId!} target={target} />}
+      {section === "reports" && <PlayerReports onManage={id => { setTarget(id); setSection("users"); }} />}
     </>}
   </section>;
 }
 
-function AdministratorManagement({ userId }: { userId: string }) {
+type PendingReport = {
+  id: number; game_id: string; reported_id: string; alias: string; nationality: string | null;
+  reason: keyof typeof reportReasons; created_at: string;
+};
+
+function PlayerReports({ onManage }: { onManage: (id: string) => void }) {
+  const [reports, setReports] = useState<PendingReport[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const load = useCallback(async (before: number | null) => {
+    if (!supabase) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error } = await supabase.rpc("admin_player_reports", { p_before: before });
+      if (error) throw error;
+      setReports(data as PendingReport[]);
+    } catch { setError("Player reports could not be loaded."); }
+    finally { setBusy(false); }
+  }, []);
+  useEffect(() => { void load(null); }, [load]);
+  async function review(report: PendingReport) {
+    if (!supabase || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { error } = await supabase.rpc("admin_review_player_report", { p_report: report.id });
+      if (error) throw error;
+      setReports(previous => previous.filter(item => item.id !== report.id));
+      setMessage("Report marked as reviewed.");
+    } catch { setError("The report could not be marked as reviewed."); }
+    finally { setBusy(false); }
+  }
+  return <section className="admin-users" aria-labelledby="pending-reports">
+    <h2 id="pending-reports">Pending player reports</h2>
+    {error && <p role="alert">{error}</p>}
+    <p role="status">{busy ? "Working…" : message}</p>
+    {!busy && !error && !reports.length && <p>No reports on this page.</p>}
+    <div className="admin-user-list"><PagedItems list="ul" pageSize={3} mobilePageSize={2} label="Pending reports">
+      {reports.map(report => <li key={report.id}>
+        <div><strong><PlayerName name={report.alias} nationality={report.nationality} /></strong>
+          <span>{reportReasons[report.reason]}</span><time dateTime={report.created_at}>{new Date(report.created_at).toLocaleString()}</time>
+        </div>
+        <div className="admin-user-actions">
+          <a href={`#online/review/${report.game_id}`}>Review match</a>
+          <button type="button" onClick={() => onManage(report.reported_id)}>Manage player</button>
+          <button type="button" disabled={busy} onClick={() => void review(report)}>Mark reviewed</button>
+        </div>
+      </li>)}
+    </PagedItems></div>
+    <div className="admin-pagination">
+      <button type="button" disabled={busy} onClick={() => void load(null)}>Refresh reports</button>
+      {reports.length >= 25 && <button type="button" disabled={busy} onClick={() => void load(reports[24].id)}>Older reports</button>}
+    </div>
+  </section>;
+}
+
+function AdministratorManagement({ userId, target }: { userId: string; target: string }) {
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(target);
   const [appliedSearch, setAppliedSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -98,7 +162,7 @@ function AdministratorManagement({ userId }: { userId: string }) {
     } catch { if (alive.current && request === generation.current) { setUsers([]); setError("Users could not be loaded. Please try searching again."); } }
     finally { if (alive.current && request === generation.current) setLoading(false); }
   }, []);
-  useEffect(() => { void load("", 0); }, [load]);
+  useEffect(() => { void load(target, 0); }, [load, target]);
   async function changeRole(user: ManagedUser) {
     if (!supabase || savingRef.current) return;
     const enabled = user.role !== "administrator";
@@ -108,7 +172,7 @@ function AdministratorManagement({ userId }: { userId: string }) {
       if (!alive.current) return;
       if (failure) throw failure;
       setUsers(previous => previous.map(row => row.id === user.id ? { ...row, role: enabled ? "administrator" : "user" } : row));
-      setMessage(`${user.email} is now ${enabled ? "an administrator" : "a user"}.`);
+      setMessage(`${user.alias} is now ${enabled ? "an administrator" : "a user"}.`);
     } catch { if (alive.current) setError("The role could not be changed. Check that the account still exists and has a verified email, then try again."); }
     finally { savingRef.current = false; if (alive.current) setSaving(null); }
   }
@@ -123,7 +187,7 @@ function AdministratorManagement({ userId }: { userId: string }) {
       if (failure) throw failure;
       setUsers(previous => previous.map(row => row.id === user.id ? { ...row, status: action === "restore" ? "active" : action === "ban" ? "banned" : "suspended", until, reason: action === "restore" ? null : reason.trim() } : row));
       setModeration(null);
-      setMessage(`${user.email}: ${action === "restore" ? "access restored" : action === "ban" ? "banned" : "suspended"}.`);
+      setMessage(`${user.alias} — ${action === "restore" ? "access restored" : action === "ban" ? "banned" : "suspended"}.`);
     } catch { if (alive.current) setError("The account action failed. Check your administrator access and try again."); }
     finally { savingRef.current = false; if (alive.current) setSaving(null); }
   }
@@ -131,15 +195,15 @@ function AdministratorManagement({ userId }: { userId: string }) {
     <h2 id="admin-users-title">Manage users & administrators</h2>
     <p>Every administrator can grant or remove administrator access, ban users, suspend them temporarily, or restore access. Ask another administrator to change your own account.</p>
     <form className="admin-search" onSubmit={event => { event.preventDefault(); void load(search, 0); }}>
-      <label htmlFor="admin-user-search">Find users by email or name</label>
-      <div><input id="admin-user-search" type="search" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} placeholder="Email address" />
+      <label htmlFor="admin-user-search">Find users by alias or account ID</label>
+      <div><input id="admin-user-search" type="search" maxLength={200} value={search} onChange={event => setSearch(event.target.value)} placeholder="Username alias" />
         <button type="submit" disabled={loading || !!saving}>Search users</button></div>
     </form>
     {error && <p role="alert">{error}</p>}
     <p role="status">{loading ? "Loading users…" : message}</p>
     {!loading && users.length === 0 && !error && <p>No users found.</p>}
     <div className="admin-user-list"><PagedItems list="ul" pageSize={3} mobilePageSize={2} label="Users">{users.map(user => <li key={user.id}>
-      <div><strong>{user.email}</strong>{user.name && <span>{user.name}</span>}<span>{roleLabel(user.role)}{!user.verified && " · Email not verified"}</span>
+      <div><strong><PlayerName name={user.alias} nationality={user.nationality} /></strong><span>{roleLabel(user.role)}{!user.verified && " · Email not verified"}</span>
         <span>{user.status === "banned" ? "Banned" : user.status === "suspended" ? `Suspended until ${user.until ? new Date(user.until).toLocaleString() : "further notice"}` : "Active"}</span>{user.reason && <span>{user.reason}</span>}</div>
       {user.id === userId ? <span className="admin-protected">Your account</span> : <div className="admin-user-actions"><button type="button" disabled={loading || !!saving || ((!user.verified || user.status !== "active") && user.role !== "administrator")} onClick={() => void changeRole(user)}>
         {saving === user.id ? "Saving…" : user.role === "administrator" ? "Remove administrator" : "Make administrator"}
@@ -151,7 +215,7 @@ function AdministratorManagement({ userId }: { userId: string }) {
       </div>}
     </li>)}</PagedItems></div>
     {moderation && <form className="admin-moderation" aria-label="Confirm account action" onSubmit={event => { event.preventDefault(); void moderate(); }}>
-      <h3>{moderation.action === "ban" ? "Ban" : moderation.action === "suspend" ? "Suspend" : "Restore access for"} {moderation.user.email}?</h3>
+      <h3>{moderation.action === "ban" ? "Ban" : moderation.action === "suspend" ? "Suspend" : "Restore access for"} {moderation.user.alias}?</h3>
       <p>{moderation.action === "ban" ? "This blocks the account until an administrator restores access." : moderation.action === "suspend" ? "The account regains access automatically when this period ends." : "This removes the account restriction."}</p>
       {moderation.action !== "restore" && <p>Any active match ends as an unrated forfeit.</p>}
       {moderation.action === "suspend" && <label>Suspension duration<select value={hours} onChange={event => setHours(Number(event.target.value))} disabled={!!saving}>

@@ -2,7 +2,8 @@ import { PagedItems } from "./PagedItems";
 import { ChatEmojiPicker, EmojiChatBody } from "./ChatEmoji";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "./supabase";
-import type { OnlineGame } from "./onlineChess";
+import { gamePlayer, type OnlineGame } from "./onlineChess";
+import { PlayerName } from "./PlayerIdentity";
 import { BotBoardReactions } from "./BotBoardReactions";
 import { EMOJI_REACTIONS } from "./emojiReactions";
 import { CommunicationTabs } from "./CommunicationTabs";
@@ -10,7 +11,7 @@ import { BotChat, type BotChatMessage, type BotChatInput } from "./BotChat";
 import type { BotGame } from "./fallbackBotReactions";
 import "./onlineSocial.css";
 
-type Friend = { user_id: string; name: string; accepted: boolean; requested_by: string };
+type Friend = { user_id: string; name: string; nationality?: string | null; accepted: boolean; requested_by: string };
 type Message = { kind?:"chat"|"emoji"; id: number; sender_id: string; body: string; created_at: string };
 type SocialState = { friends: Friend[]; messages: Message[]; reactions: Message[]; emojis_enabled: boolean; peer_emojis_enabled: boolean };
 
@@ -18,8 +19,8 @@ export function OnlineSocial({ userId, game }: { userId: string; game?: OnlineGa
   const [selected, setSelected] = useState<string | null>(null);
   if (game && ![game.white_id, game.black_id].includes(userId)) return null;
   const peer = game ? game.white_id === userId ? game.black_id : game.white_id : selected;
-  const name = game ? game.white_id === userId ? game.black_name : game.white_name : undefined;
-  return <SocialContent key={`${userId}:${game?.id ?? "lobby"}:${peer}`} userId={userId} gameId={game?.id} peer={peer} name={name} onSelect={setSelected} botGame={game?.is_bot ? game : undefined} />;
+  const opponent = game ? gamePlayer(game, game.white_id === userId ? "b" : "w") : undefined;
+  return <SocialContent key={`${userId}:${game?.id ?? "lobby"}:${peer}`} userId={userId} gameId={game?.id} peer={peer} name={opponent?.name} nationality={opponent?.nationality} onSelect={setSelected} botGame={game?.is_bot ? game : undefined} />;
 }
 
 export function EmojiReactionSettings({ userId }: { userId?: string }) {
@@ -30,8 +31,8 @@ export function LocalBotSocial({ userId, game }: { userId?: string; game: BotGam
   return <SocialContent key={`${userId ?? "guest"}:${game.id}`} userId={userId ?? "guest"} gameId={game.id} peer={null} botGame={game} />;
 }
 
-function SocialContent({ userId, gameId, peer, name, onSelect, botGame, preferencesOnly = false }: {
-  userId: string; gameId?: string; peer: string | null; name?: string; onSelect?: (id: string | null) => void;
+function SocialContent({ userId, gameId, peer, name, nationality, onSelect, botGame, preferencesOnly = false }: {
+  userId: string; gameId?: string; peer: string | null; name?: string; nationality?: string | null; onSelect?: (id: string | null) => void;
   botGame?: BotGame; preferencesOnly?: boolean;
 }) {
   const [state, setState] = useState<SocialState | null>(null);
@@ -117,7 +118,7 @@ function SocialContent({ userId, gameId, peer, name, onSelect, botGame, preferen
       {!gameId && <div className="social-friends">
         {!state.friends.length && <p className="review-note">Meet players in human matches and use Add friend to stay in touch.</p>}
         {state.friends.map(item => <button key={item.user_id} aria-pressed={peer === item.user_id} onClick={() => onSelect?.(item.user_id)}>
-          {item.name} · {item.accepted ? "Chat" : item.requested_by === userId ? "Request sent" : "Friend request"}
+          <PlayerName name={item.name} nationality={item.nationality} /> · {item.accepted ? "Chat" : item.requested_by === userId ? "Request sent" : "Friend request"}
         </button>)}
       </div>}
       {pending && <div className="social-friend-actions">
@@ -126,7 +127,7 @@ function SocialContent({ userId, gameId, peer, name, onSelect, botGame, preferen
         <button disabled={disabled} onClick={() => void request("remove")}>{incoming ? "Decline request" : "Cancel request"}</button>
       </div>}
       {gameId || friend?.accepted ? <>
-        <h4>Chat with {peerName}</h4>
+        <h4>Chat with <PlayerName name={peerName} nationality={nationality ?? friend?.nationality} /></h4>
         <div className="social-chat-log" role="log" aria-label={`Chat with ${peerName}`} ref={log}>
           {!state.messages.some(item=>item.kind!=="emoji"||state.emojis_enabled) && <p>Say hello to {peerName}!</p>}
           <PagedItems pageSize={3} mobilePageSize={2} focusIndex={Math.max(0, state.messages.filter(item => item.kind !== "emoji" || state.emojis_enabled).length - 1)} label="Chat messages">{state.messages.filter(item=>item.kind!=="emoji"||state.emojis_enabled).map(item => <p key={item.id} className={item.sender_id === userId ? "social-message-own" : ""}>

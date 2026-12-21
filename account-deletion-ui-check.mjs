@@ -18,6 +18,7 @@ try {
   for (const { width, height = 900, restricted } of [{ width: 1440 }, { width: 390 }, { width: 320, height: 640, restricted: true }]) {
     const page = await browser.newPage({ viewport: { width, height } });
     let deletes = 0, fail = true;
+    let publicProfile = { alias: 'RookRanger', nationality: 'DK' };
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://delete-check.supabase.co/**', async route => {
@@ -28,9 +29,17 @@ try {
         return route.fulfill({ status: fail ? 500 : 204, contentType: 'application/json', body: fail ? '{"message":"test failure"}' : '' });
       }
       if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 401, contentType: 'application/json', body: '{"message":"User deleted"}' });
+      if (url.pathname.endsWith('/save_player_identity')) {
+        const { p_alias, p_nationality } = route.request().postDataJSON();
+        if (p_alias === 'AlreadyTaken') return route.fulfill({
+          status: 409, contentType: 'application/json', body: '{"code":"23505","message":"That alias is already taken."}',
+        });
+        publicProfile = { alias: p_alias, nationality: p_nationality };
+        return route.fulfill({ json: publicProfile });
+      }
       let data;
       if (url.pathname.endsWith('/player_progress')) data = { progress: {} };
-      else if (url.pathname.endsWith('/online_players')) data = { rating: 1200 };
+      else if (url.pathname.endsWith('/online_players')) data = { rating: 1200, ...publicProfile };
       else if (url.pathname.endsWith('/player_games')) data = [];
       else if (url.pathname.endsWith('/online_games')) data = url.searchParams.get('result') === 'is.null' ? null : [];
       else if (url.pathname.endsWith('/app_heartbeat')) data = restricted ? 'banned' : 'player';
@@ -58,8 +67,20 @@ try {
       profile = page.getByRole('main');
       await profile.getByRole('heading', { name: 'Account banned' }).waitFor();
     } else {
-      await page.getByRole('button', { name: 'Account for Delete test' }).click();
+      await page.getByRole('button', { name: 'Account for RookRanger' }).click();
       profile = page.getByRole('dialog');
+      assert.doesNotMatch(await profile.innerText(), /Delete test|delete@example\.com/i);
+      if (width === 1440) {
+        await profile.getByRole('button', { name: 'Edit public profile' }).click();
+        await profile.getByLabel('Username alias').fill('AlreadyTaken');
+        await profile.getByRole('button', { name: 'Save public profile' }).click();
+        await profile.getByText('That alias is already taken.').waitFor();
+        await profile.getByLabel('Username alias').fill('RookNavigator');
+        await profile.getByLabel('Nationality').selectOption('IE');
+        await profile.getByRole('button', { name: 'Save public profile' }).click();
+        await profile.getByRole('heading', { name: /RookNavigator/ }).waitFor();
+        await profile.getByRole('img', { name: 'Ireland' }).waitFor();
+      }
     }
     assert.match(await profile.innerText(), /permanently deletes your account and progress/);
     const button = profile.getByRole('button', { name: 'Delete my account', exact: true });

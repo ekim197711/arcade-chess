@@ -12,6 +12,7 @@ import { FinalPositionBoard } from "./FinalPositionBoard";
 import { PagedItems } from "./PagedItems";
 import { GameStartButton } from "./GameStartButton";
 import type { PieceStyle } from "./PieceArtwork";
+import { PlayerName } from "./PlayerIdentity";
 const labels = { win: "Victory", loss: "Defeat", draw: "Draw", unfinished: "Unfinished" };
 function movesFor(match: ArchivedMatch) { const game = new Chess(); game.loadPgn(match.pgn); return game.history({ verbose: true }); }
 const gameTypes = {
@@ -25,7 +26,7 @@ const typeKeys = Object.keys(gameTypes) as GameType[];
 export function historyGameType(value: string | undefined) { return typeKeys.find(type => type === value); }
 export function archivedMatchType(match: ArchivedMatch) { return /\[Variant\s+"Chess960"\]/i.test(match.pgn) ? "freestyle" : "standard"; }
 
-type OnlineHistoryGame = Pick<OnlineGame, "id" | "white_id" | "black_id" | "white_name" | "black_name" | "white_rating" | "black_rating" | "is_bot" | "created_at" | "result" | "ply_count" | "minutes" | "rated" | "mode">;
+type OnlineHistoryGame = Pick<OnlineGame, "id" | "white_id" | "black_id" | "white_name" | "black_name" | "white_nationality" | "black_nationality" | "white_rating" | "black_rating" | "is_bot" | "created_at" | "result" | "ply_count" | "minutes" | "rated" | "mode">;
 type HistoryEntry = {
   id: string; type: GameType; startedAt: string; opponent: string; elo: number;
   color: "w" | "b"; result: keyof typeof labels;
@@ -37,7 +38,7 @@ function HistoryRow({ entry, onResume, navigate }: {
   const { online, archived } = entry;
   const mode = online?.mode === "freestyle" ? "Chess960" : "Standard";
   return <div className={`history-item history-type-${entry.type}`}>
-    <span><strong>{entry.opponent}</strong><small>
+    <span><strong><PlayerName name={entry.opponent} nationality={entry.color === "w" ? online?.black_nationality : online?.white_nationality} /></strong><small>
       {new Date(entry.startedAt).toLocaleString()} · {entry.elo} ELO · You played {entry.color === "w" ? "White" : "Black"}
       {archived?.debug && " · DEBUG TEST"}
       {online && ` · ${mode} · ${online.minutes}+0 · ${online.rated ? "Rated" : "Unrated"}`}
@@ -73,7 +74,7 @@ export function MatchHistory({ type, matches, userId, onResume, navigate, refres
     setOnlineLoading(true);
     try {
       const { data, error } = await readHomeOnce(userId, `online-history:${offset}`, () => client.from("online_games")
-        .select("id,white_id,black_id,white_name,black_name,white_rating,black_rating,is_bot,created_at,result,ply_count,minutes,rated,mode")
+        .select("id,white_id,black_id,white_name,black_name,white_nationality,black_nationality,white_rating,black_rating,is_bot,created_at,result,ply_count,minutes,rated,mode")
         .or(`white_id.eq.${userId},black_id.eq.${userId}`)
         .order("created_at", { ascending: false }).order("id").range(offset, offset + 49));
       if (request !== generation.current) return;

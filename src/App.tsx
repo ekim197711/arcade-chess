@@ -72,6 +72,8 @@ import { MatchHistory, MatchResult, archivedMatchType, historyGameType } from ".
 import { SignupDisclaimer } from "./SignupDisclaimer";
 import { LegalPage, publicDocumentPath } from "./LegalPages";
 import { EmailAuth } from "./EmailAuth";
+import { PlayerIdentityForm, PlayerName } from "./PlayerIdentity";
+import { usePlayerIdentity } from "./usePlayerIdentity";
 import "./topNavigation.css";
 import { SignupPlans, readSignupPlan, PENDING_SIGNUP_PLAN_KEY, type SignupPlan } from "./SignupPlans";
 import { requestStockfishMove, bossStrengthDescription, STOCKFISH_ELO_RANGE } from "./stockfish";
@@ -793,6 +795,7 @@ function App() {
   const [authReady, setAuthReady] = useState(!supabase);
   const [cloudSyncError, setCloudSyncError] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [editingIdentity, setEditingIdentity] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountError, setDeleteAccountError] = useState("");
   const deletionInFlight = useRef(false);
@@ -800,7 +803,7 @@ function App() {
   const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupPlan, setSignupPlan] = useState<SignupPlan>(readSignupPlan);
   useEffect(() => {
-    if (!authOpen) setSignupTermsAccepted(false);
+    if (!authOpen) { setSignupTermsAccepted(false); setEditingIdentity(false); }
   }, [authOpen]);
   useEffect(() => {
     if (!user) return;
@@ -1126,16 +1129,14 @@ function App() {
   const progress = user ? (accountProgress ?? EMPTY_PROGRESS) : guestProgress;
   const clearedBosses = ladderClears(progress, playMode);
 
-  const playerName =
-    user?.user_metadata?.full_name ??
-    user?.user_metadata?.name ??
-    user?.email?.split("@")[0] ??
-    "PLAYER ONE";
-  const avatarInitial = playerName.trim().charAt(0).toUpperCase() || "P";
-  const avatarUrl = user?.user_metadata?.avatar_url ?? user?.user_metadata?.picture;
-  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
-  const playerAvatar = typeof avatarUrl === "string" && /^https?:\/\//i.test(avatarUrl) && failedAvatar !== avatarUrl
-    ? <img className="player-avatar-image" src={avatarUrl} alt={`${playerName}'s avatar`} referrerPolicy="no-referrer" onError={() => setFailedAvatar(avatarUrl)} /> : avatarInitial;
+  const onlineIdentity = usePlayerIdentity(user?.id, homeRefreshToken);
+  const publicIdentity = onlineIdentity.identity;
+  const needsPublicProfile = !!user && authReady && publicIdentity === null && !onlineIdentity.failed;
+  const playerName = publicIdentity?.alias ?? "Player";
+  const playerAvatar = playerName.charAt(0).toUpperCase();
+  useEffect(() => {
+    if (needsPublicProfile) setAuthOpen(true);
+  }, [needsPublicProfile, user?.id]);
   const currentTaunt = (
     boss.taunts[tauntIndex % boss.taunts.length] ?? "You're going down, rookie."
   ).replace("{pilot}", user ? playerName : "rookie");
@@ -1322,7 +1323,7 @@ function App() {
     let active = true;
     const loadAccount = async (session: Session | null) => {
       if (!supabase) return;
-      const nextUser = session?.user ?? null;
+      const nextUser = session?.user?.is_anonymous ? null : session?.user ?? null;
       const userId = nextUser?.id ?? null;
       if (!active) return;
       if (requestedUserId.current === userId) { setUser(nextUser); return; }
@@ -2005,7 +2006,7 @@ function App() {
     catch { setAuthMessage("Your browser could not save your plan choice. Allow site storage and try again."); return; }
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: `${window.location.origin}${window.location.pathname}` },
+      options: { redirectTo: window.location.origin },
     });
     if (error) setAuthMessage(error.message);
   }
@@ -2169,6 +2170,8 @@ function App() {
         <nav id="navigation-flow" className="top-nav" aria-label="Main navigation">
           <button aria-current={screen === "home" || screen === "online" ? "page" : undefined} onClick={() => setScreen("home")}>Play human</button>
           <button aria-current={screen === "roster" || screen === "battle" ? "page" : undefined} onClick={() => handleHomePlay(playMode)}>Boss ladder</button>
+          <a href="/#lessons" aria-current={screen === "lessons" ? "page" : undefined}>Learn chess</a>
+          <a href="/#gambits" aria-current={screen === "gambits" ? "page" : undefined}>Gambits</a>
           <button aria-current={screen === "history" ? "page" : undefined} onClick={() => setScreen("history")}>Your games</button>
         </nav>
         <div id="navigation-actions" className="top-actions">
@@ -2211,7 +2214,7 @@ function App() {
               aria-label={`Account for ${playerName}`}
             >
               <span className="avatar">{playerAvatar}</span>
-              <span className="profile-name">{playerName}</span>
+              <span className="profile-name"><PlayerName name={playerName} nationality={publicIdentity?.nationality} /></span>
               <ChevronRight size={14} />
             </button>
           ) : (
@@ -2241,7 +2244,20 @@ function App() {
 
 
         {(screen === "statistics" || screen === "administration") && <Administration key={user?.id ?? "guest"} userId={user?.id} role={administrationRole} />}
-        {screen === "online" && (user && supabase ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMusicResult={(result) => cueResult(result, route, true)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review"><h2>Play against human</h2><p>Sign in to find an opponent and save your online rating.</p><button onClick={() => setAuthOpen(true)}>Log in</button><button onClick={() => setScreen("home")}>Back to home</button></section>)}
+        {screen === "online" && (user && supabase && publicIdentity ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMusicResult={(result) => cueResult(result, route, true)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review">
+          <h2>Play against human</h2>
+          {user ? needsPublicProfile ? <>
+            <p>Choose a username alias and nationality to play online.</p>
+            <button onClick={() => setAuthOpen(true)}>Set up public profile</button>
+          </> : onlineIdentity.failed ? <>
+            <p role="alert">Could not load your public profile.</p>
+            <button onClick={() => { invalidateHomeData(user.id); setHomeRefreshToken(value => value + 1); }}>Retry</button>
+          </> : <p role="status">Loading your public profile…</p> : <>
+            <p>Sign in to find an opponent and save your online rating.</p>
+            <button onClick={() => setAuthOpen(true)}>Log in</button>
+          </>}
+          <button onClick={() => setScreen("home")}>Back to home</button>
+        </section>)}
         {screen === "settings" && (
           <section className="settings-page" aria-labelledby="settings-title">
             <div className="settings-page-heading">
@@ -2341,8 +2357,8 @@ function App() {
             </div>
           </section>
         )}
-        {screen === "home" && <ArenaHome userId={user?.id} playerName={playerName} avatar={playerAvatar}
-          rating={<HumanElo key={user?.id ?? "guest"} userId={user?.id} refreshToken={homeRefreshToken} />}
+        {screen === "home" && <ArenaHome userId={user?.id} onlineReady={!!publicIdentity} playerName={playerName} avatar={playerAvatar}
+          rating={<HumanElo userId={user?.id} rating={onlineIdentity.rating} />}
           progress={progress} refreshToken={homeRefreshToken} refreshing={homeRefreshing} onRefresh={() => void refreshSavedData()}
           bosses={Object.fromEntries((["standard", "freestyle"] as const).map(mode => {
             const entry = BOSSES[Math.min(ladderClears(progress, mode), BOSSES.length - 1)]!;
@@ -2714,7 +2730,7 @@ function App() {
                     >
                       <section className="player-bar player-bottom">
                         <div className="player-portrait">
-                          <span>{avatarInitial}</span>
+                          <span>{user ? playerAvatar : "G"}</span>
                           <i />
                         </div>
                         <div className="opponent-info">
@@ -2960,7 +2976,7 @@ function App() {
               <Gamepad2 size={25} />
             </div>
             {!user && !passwordRecovery && <nav className="auth-tabs arena-segmented" aria-label="Account sections">{[["account", "Sign in"], ["terms", "Terms of use"], ["plan", "Plans"]].map(([id, label]) => <button key={id} aria-pressed={authTab === id} onClick={() => setAuthTab(id!)}>{label}</button>)}</nav>}
-            <ScreenFit>
+            <ScreenFit scrollable={needsPublicProfile || editingIdentity}>
             {passwordRecovery ? (
               <>
                 <h2 id="auth-title">RESET YOUR PASSWORD</h2>
@@ -2976,10 +2992,25 @@ function App() {
                   <span /> PLAYER PROFILE
                 </div>
                 <h2 id="auth-title">
-                  WELCOME BACK,
-                  <br />
-                  <em>{playerName.toUpperCase()}</em>
+                  {needsPublicProfile ? "Set up your public profile" : <PlayerName name={playerName} nationality={publicIdentity?.nationality} />}
                 </h2>
+                {(needsPublicProfile || editingIdentity) ? <PlayerIdentityForm key={user.id} userId={user.id}
+                  initial={publicIdentity ?? {
+                    alias: typeof user.user_metadata.arcade_alias === "string" ? user.user_metadata.arcade_alias : "",
+                    nationality: typeof user.user_metadata.arcade_nationality === "string" ? user.user_metadata.arcade_nationality : "",
+                  }}
+                  onSave={identity => {
+                    onlineIdentity.saveIdentity(identity);
+                    setEditingIdentity(false);
+                    setHomeRefreshToken(previous => previous + 1);
+                    showToast("PUBLIC PROFILE SAVED");
+                    if (screen === "online") setAuthOpen(false);
+                  }}
+                  onCancel={publicIdentity ? () => setEditingIdentity(false) : undefined} /> : publicIdentity ? <button type="button"
+                    className="social-button" onClick={() => setEditingIdentity(true)}>Edit public profile</button> : onlineIdentity.failed
+                    ? <p role="alert">Could not load your public profile. <button type="button" onClick={() => {
+                      invalidateHomeData(user.id); setHomeRefreshToken(previous => previous + 1);
+                    }}>Retry</button></p> : <p role="status">Loading your public profile…</p>}
                 <p className="modal-description">
                   {cloudSyncError
                     ? "Some progress is saved locally and will retry when connectivity returns."

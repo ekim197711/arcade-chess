@@ -1,7 +1,7 @@
 {
   "name": "arcade-gambit",
   "private": true,
-  "version": "0.1.32",
+  "version": "0.1.33",
   "type": "module",
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs",
@@ -17,6 +17,7 @@
     "@supabase/supabase-js": "^2.57.0",
     "chess.js": "^1.4.0",
     "chessops": "^0.15.1",
+    "flag-icons": "^7.9.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

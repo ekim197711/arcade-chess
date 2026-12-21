@@ -8,8 +8,8 @@ import { OnlineHomeCard } from "./OnlineHomeCard";
 import "./arenaHome.css";
 
 type NextBoss = { name: string; elo: number; image?: string };
-export function ArenaHome({ userId, playerName, avatar, rating, progress, bosses, refreshToken, refreshing, onRefresh, navigate, onBoss, onHuman, resume, onHelp, administrator }: {
-  userId?: string; playerName: string; avatar: ReactNode; rating: ReactNode; progress: Progress;
+export function ArenaHome({ userId, onlineReady, playerName, avatar, rating, progress, bosses, refreshToken, refreshing, onRefresh, navigate, onBoss, onHuman, resume, onHelp, administrator }: {
+  userId?: string; onlineReady: boolean; playerName: string; avatar: ReactNode; rating: ReactNode; progress: Progress;
   bosses: Record<PlayMode, NextBoss>; refreshToken: number; refreshing: boolean; onRefresh: () => void;
   navigate: (route: string) => void; onBoss: (mode: PlayMode) => void; onHuman: (minutes: number, mode: PlayMode) => void;
   resume?: { name: string; onClick: () => void }; onHelp: () => void; administrator: boolean;
@@ -20,7 +20,7 @@ export function ArenaHome({ userId, playerName, avatar, rating, progress, bosses
       <section className="human-arena" aria-labelledby="human-play-title">
         <div className="arena-card-heading"><span className="arena-card-icon"><Users size={25} /></span><div><small className="home-card-kicker">PLAY A REAL OPPONENT</small><h2 id="human-play-title">Play against human</h2></div></div>
         <p className="home-human-intro">Classic chess or a shuffled back rank. Pick your style and your clock.</p>
-        {userId ? <OnlineHomeCard userId={userId} refreshToken={refreshToken} navigate={navigate} /> : <OnlineQuickStart onStart={onHuman} />}
+        {userId && onlineReady ? <OnlineHomeCard userId={userId} refreshToken={refreshToken} navigate={navigate} /> : <OnlineQuickStart onStart={onHuman} />}
         <div className="arena-fair-play"><span><Zap size={14} /> Matched by rating</span><span>Standard & Chess960</span><span>Bot practice if no player is found in 20 seconds</span></div>
       </section>
       <nav className="home-mode-grid" aria-label="Play and learn">

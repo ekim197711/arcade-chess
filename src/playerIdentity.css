@@ -1,0 +1,17 @@
+.public-player-name { display: inline-flex; align-items: baseline; gap: .38em; max-width: 100%; overflow-wrap: anywhere; }
+.public-player-name .fi { flex: none; align-self: center; border-radius: 2px; }
+.player-identity-form select, .email-auth select {
+  min-height: 38px; width: 100%; padding: 6px 9px;
+  border: 1px solid var(--border-control); border-radius: 4px;
+  background: var(--surface-control); color: var(--text-on-control);
+}
+.player-identity-form p { margin: 0 0 6px; }
+.app-shell[data-screen] .auth-modal:has(.player-identity-form) { overflow-y: auto; }
+.report-player-dialog {
+  width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--border-control);
+  border-radius: 8px; background: var(--surface-card); color: var(--text-primary);
+}
+.report-player-dialog::backdrop { background: #0009; }
+.report-player-dialog form, .report-player-dialog label { display: grid; gap: 10px; }
+.report-player-dialog h2 { margin: 0; }
+.report-player-dialog .report-player-actions { display: flex; flex-wrap: wrap; gap: 8px; }

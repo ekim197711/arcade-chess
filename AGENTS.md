@@ -8,6 +8,13 @@
 - Make chessboards as large as the available screen space allows, while keeping the complete board and surrounding controls visible without scrolling. Limit board size by both available width and available viewport height; never let the board grow beyond that space.
 - Check layouts at desktop, shorter laptop, and mobile viewport sizes. Adapt panel spacing and board size to fit each screen.
 
+# Player identity and reporting
+
+- Require a player-chosen public username alias and nationality during email signup and after first social sign-in. Returning accounts without a public profile must complete setup before joining human matchmaking.
+- Validate aliases on the server, including case-insensitive uniqueness, allowed characters and length, profanity and common obfuscations, reserved names, and obvious matches to the account's private identity. Apply the same rules when players edit their aliases from their profile.
+- Identify other players using their alias and chosen nationality flag. Keep sign-in email, provider names and profile pictures private. Never use them as public fallbacks or include them in multiplayer payloads, PGN metadata, administration lists, or analytics. Remove obsolete identity fields from shared records when migrating or deleting accounts.
+- Offer private reporting after a completed human match. Accept one report per participant per match, restrict review to administrators, and require human judgment for moderation decisions.
+
 # Browser preference
 
 - Always open the app in Brave after starting it or making a large change.
