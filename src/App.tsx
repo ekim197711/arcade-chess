@@ -72,7 +72,8 @@ import { MatchHistory, MatchResult, archivedMatchType, historyGameType } from ".
 import { SignupDisclaimer } from "./SignupDisclaimer";
 import { LegalPage, publicDocumentPath } from "./LegalPages";
 import { EmailAuth } from "./EmailAuth";
-import { PlayerIdentityForm, PlayerName } from "./PlayerIdentity";
+import { PlayerAvatar, PlayerIdentityForm, PlayerName } from "./PlayerIdentity";
+import { OpponentHistory } from "./OpponentHistory";
 import { usePlayerIdentity } from "./usePlayerIdentity";
 import "./topNavigation.css";
 import { SignupPlans, readSignupPlan, PENDING_SIGNUP_PLAN_KEY, type SignupPlan } from "./SignupPlans";
@@ -732,8 +733,9 @@ function readPageRoute() {
   // Retired games and historic archive links return to the human-play home.
   return /^(home|roster|battle|gambits|history|settings|statistics|administration)$/.test(route) ||
     (route.startsWith("history/") && !!historyGameType(route.slice("history/".length))) ||
+    /^history\/opponent\/[\w-]+$/.test(route) ||
     /^(openings|lessons)(?:\/[\w-]+)?$/.test(route) || /^(review|result)(\/[^/]+)?$/.test(route) ||
-    /^online(?:\/[\w-]+|\/review\/[\w-]+(?:\/history)?|\/new\/(?:3|5|10|15)(?:\/(?:standard|freestyle))?)?$/.test(route)
+    /^online(?:\/[\w-]+|\/review\/[\w-]+(?:\/history|\/opponent\/[\w-]+\/[wb])?|\/new\/(?:3|5|10|15)(?:\/(?:standard|freestyle))?)?$/.test(route)
     ? route
     : "home";
 }
@@ -879,6 +881,7 @@ function App() {
   const [route, setRoute] = useState(readPageRoute);
   const screen = route.split("/")[0];
   const selectedHistoryType = screen === "history" ? historyGameType(route.split("/")[1]) : undefined;
+  const opponentHistoryMatch = route.startsWith("history/opponent/") ? route.split("/")[2] : undefined;
   const [homeRefreshToken, setHomeRefreshToken] = useState(0);
   const [homeRefreshing, setHomeRefreshing] = useState(false);
   const homeRefreshBusy = useRef(false);
@@ -1133,7 +1136,7 @@ function App() {
   const publicIdentity = onlineIdentity.identity;
   const needsPublicProfile = !!user && authReady && publicIdentity === null && !onlineIdentity.failed;
   const playerName = publicIdentity?.alias ?? "Player";
-  const playerAvatar = playerName.charAt(0).toUpperCase();
+  const playerAvatar = <PlayerAvatar name={playerName} avatar={publicIdentity?.avatar} />;
   useEffect(() => {
     if (needsPublicProfile) setAuthOpen(true);
   }, [needsPublicProfile, user?.id]);
@@ -2213,7 +2216,7 @@ function App() {
               onClick={() => setAuthOpen(true)}
               aria-label={`Account for ${playerName}`}
             >
-              <span className="avatar">{playerAvatar}</span>
+              <PlayerAvatar className="avatar" name={playerName} avatar={publicIdentity?.avatar} />
               <span className="profile-name"><PlayerName name={playerName} nationality={publicIdentity?.nationality} /></span>
               <ChevronRight size={14} />
             </button>
@@ -2244,7 +2247,7 @@ function App() {
 
 
         {(screen === "statistics" || screen === "administration") && <Administration key={user?.id ?? "guest"} userId={user?.id} role={administrationRole} />}
-        {screen === "online" && (user && supabase && publicIdentity ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMusicResult={(result) => cueResult(result, route, true)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review">
+        {screen === "online" && (user && supabase && (publicIdentity || isReviewPage) ? <OnlinePlay key={`${user.id}:${route}`} userId={user.id} route={route} navigate={setScreen} theme={pieceTheme} light={boardPalette.light} dark={boardPalette.dark} appearance={battleAppearance} boardWidth={boardWidth} onBoardResize={setBoardWidth} loadingPieceStyle={loadingPieceStyle} onSound={(sound) => playBoardSound(sound, soundEnabled, soundTheme)} onMusicResult={(result) => cueResult(result, route, true)} onMoveSound={(move, position, side) => playBoardSound(boardSoundForMove(move, position, side), soundEnabled, soundTheme)} /> : <section className="game-review">
           <h2>Play against human</h2>
           {user ? needsPublicProfile ? <>
             <p>Choose a username alias and nationality to play online.</p>
@@ -2372,7 +2375,13 @@ function App() {
         {historyError && <p role="alert">Game history could not be saved on this device. Keep this page open to retain your review.</p>}
         {user && historyCloudError && <p className="review-note" role="status">Game history is saved on this device. Use Refresh saved data on home to retry cloud sync.</p>}
         </>}
-        {screen === "history" && <HistoryPage showingGames={!!selectedHistoryType} navigate={setScreen}>
+        {opponentHistoryMatch && (user && supabase
+          ? <OpponentHistory key={`${user.id}:${opponentHistoryMatch}`} matchId={opponentHistoryMatch} />
+          : <section className="game-review"><h1>Opponent history</h1>
+            {authReady ? <button onClick={() => { setAuthTab("account"); setAuthOpen(true); }}>Sign in to view opponent history</button> : <p role="status">Checking sign-in…</p>}
+            <a href="#history/human">Back to your games</a>
+          </section>)}
+        {screen === "history" && !opponentHistoryMatch && <HistoryPage showingGames={!!selectedHistoryType} navigate={setScreen}>
           <MatchHistory key={user?.id ?? "guest"} type={selectedHistoryType} matches={history} refreshToken={homeRefreshToken}
             onRefresh={() => void refreshSavedData()} refreshing={homeRefreshing} userId={user?.id}
             navigate={setScreen} onResume={(match) => resumeSavedMatch({ ...match, tauntIndex: 0 })}
@@ -2991,8 +3000,8 @@ function App() {
                 <div className="modal-eyebrow">
                   <span /> PLAYER PROFILE
                 </div>
-                <h2 id="auth-title">
-                  {needsPublicProfile ? "Set up your public profile" : <PlayerName name={playerName} nationality={publicIdentity?.nationality} />}
+                <h2 id="auth-title" className="profile-title">
+                  {needsPublicProfile ? "Set up your public profile" : <PlayerName name={playerName} nationality={publicIdentity?.nationality} avatar={publicIdentity?.avatar} />}
                 </h2>
                 {(needsPublicProfile || editingIdentity) ? <PlayerIdentityForm key={user.id} userId={user.id}
                   initial={publicIdentity ?? {

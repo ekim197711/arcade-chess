@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { supabase } from "./supabase";
 import { readHomeOnce } from "./homeDataCache";
-import type { OnlineGame } from "./onlineChess";
+import { gamePlayer, type OnlineGame } from "./onlineChess";
+import { OpponentHistoryLink } from "./OpponentHistory";
 import { Bot, Crown, Shuffle, Star, Users } from "lucide-react";
 import { Chess } from "./chess";
 import type { ArchivedMatch } from "./matchArchive";
@@ -26,19 +27,20 @@ const typeKeys = Object.keys(gameTypes) as GameType[];
 export function historyGameType(value: string | undefined) { return typeKeys.find(type => type === value); }
 export function archivedMatchType(match: ArchivedMatch) { return /\[Variant\s+"Chess960"\]/i.test(match.pgn) ? "freestyle" : "standard"; }
 
-type OnlineHistoryGame = Pick<OnlineGame, "id" | "white_id" | "black_id" | "white_name" | "black_name" | "white_nationality" | "black_nationality" | "white_rating" | "black_rating" | "is_bot" | "created_at" | "result" | "ply_count" | "minutes" | "rated" | "mode">;
+type OnlineHistoryGame = Pick<OnlineGame, "id" | "white_id" | "black_id" | "white_name" | "black_name" | "white_nationality" | "black_nationality" | "white_avatar" | "black_avatar" | "white_rating" | "black_rating" | "is_bot" | "created_at" | "result" | "ply_count" | "minutes" | "rated" | "mode">;
 type HistoryEntry = {
   id: string; type: GameType; startedAt: string; opponent: string; elo: number;
   color: "w" | "b"; result: keyof typeof labels;
 } & ({ archived: ArchivedMatch; online?: never } | { online: OnlineHistoryGame; archived?: never });
 
-function HistoryRow({ entry, onResume, navigate }: {
-  entry: HistoryEntry; onResume: (match: ArchivedMatch) => void; navigate: (route: string) => void;
+function HistoryRow({ entry, userId, onResume, navigate }: {
+  entry: HistoryEntry; userId?: string; onResume: (match: ArchivedMatch) => void; navigate: (route: string) => void;
 }) {
   const { online, archived } = entry;
   const mode = online?.mode === "freestyle" ? "Chess960" : "Standard";
+  const opponent = online ? gamePlayer(online, entry.color === "w" ? "b" : "w") : { name: entry.opponent };
   return <div className={`history-item history-type-${entry.type}`}>
-    <span><strong><PlayerName name={entry.opponent} nationality={entry.color === "w" ? online?.black_nationality : online?.white_nationality} /></strong><small>
+    <span><strong><PlayerName {...opponent} /></strong><small>
       {new Date(entry.startedAt).toLocaleString()} · {entry.elo} ELO · You played {entry.color === "w" ? "White" : "Black"}
       {archived?.debug && " · DEBUG TEST"}
       {online && ` · ${mode} · ${online.minutes}+0 · ${online.rated ? "Rated" : "Unrated"}`}
@@ -48,6 +50,7 @@ function HistoryRow({ entry, onResume, navigate }: {
     <div className="history-actions">
       {entry.result === "unfinished" ? <GameStartButton size="small" tone="resume" onClick={() => online ? navigate(`online/${online.id}`) : onResume(archived)}>Resume game</GameStartButton>
         : <a href={online ? `#online/review/${online.id}/history` : `#review/${archived.id}`}>Replay &amp; analyze <span aria-hidden="true">→</span></a>}
+      {online && <OpponentHistoryLink game={online} userId={userId} />}
     </div>
   </div>;
 }
@@ -74,7 +77,7 @@ export function MatchHistory({ type, matches, userId, onResume, navigate, refres
     setOnlineLoading(true);
     try {
       const { data, error } = await readHomeOnce(userId, `online-history:${offset}`, () => client.from("online_games")
-        .select("id,white_id,black_id,white_name,black_name,white_nationality,black_nationality,white_rating,black_rating,is_bot,created_at,result,ply_count,minutes,rated,mode")
+        .select("id,white_id,black_id,white_name,black_name,white_nationality,black_nationality,white_avatar,black_avatar,white_rating,black_rating,is_bot,created_at,result,ply_count,minutes,rated,mode")
         .or(`white_id.eq.${userId},black_id.eq.${userId}`)
         .order("created_at", { ascending: false }).order("id").range(offset, offset + 49));
       if (request !== generation.current) return;
@@ -125,7 +128,7 @@ export function MatchHistory({ type, matches, userId, onResume, navigate, refres
       </div>}
       {visible.length > 0 ? <div className="history-list">
         <PagedItems key={`${type}:${query}`} pageSize={4} mobilePageSize={3} label="Saved games">
-          {visible.map(entry => <HistoryRow key={entry.id} entry={entry} navigate={navigate} onResume={onResume} />)}
+          {visible.map(entry => <HistoryRow key={entry.id} entry={entry} userId={userId} navigate={navigate} onResume={onResume} />)}
         </PagedItems>
       </div> : !(isOnlineType && onlineError && !games.length) && <p role="status">{loading ? "Loading games…" : query.trim() ? "No loaded games match your search." : isOnlineType && !userId ? "Sign in to see your online games." : loadOlder ? "No games of this type loaded yet." : "No saved games of this type yet."}</p>}
       {loadOlder && <button className="history-load-older" type="button" disabled={loading || refreshing} onClick={loadOlder}>{loading ? "Loading…" : "Load older games"}</button>}

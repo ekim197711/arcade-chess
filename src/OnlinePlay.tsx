@@ -10,6 +10,7 @@ import { PromotionMenu, type PromotionPiece } from "./PromotionMenu";
 import { premoveBoard, usePremoveQueue } from "./premoves";
 import { GameReview } from "./GameReview";
 import { OnlineResult } from "./OnlineResult";
+import { OpponentHistoryLink } from "./OpponentHistory";
 import { PagedItems } from "./PagedItems";
 import { OnlineSocial } from "./OnlineSocial";
 import { PlayerName } from "./PlayerIdentity";
@@ -32,6 +33,7 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
   const boardFrameRef = useRef<HTMLDivElement>(null);
   const parts = route.split("/");
   const reviewing = parts[1] === "review";
+  const opponentHistoryMatch = reviewing && parts[3] === "opponent" ? parts[4] : undefined;
   const newMatch = parts[1] === "new";
   const gameId = reviewing ? parts[2] : newMatch ? undefined : parts[1];
   const [game, setGame] = useState<OnlineGame | null>(null);
@@ -317,13 +319,17 @@ export function OnlinePlay({ userId, route, navigate, theme, light, dark, appear
   if (reviewing && game && !game.result) return <section className="game-review"><h2>Game still in progress</h2><p>Analysis becomes available when the game is complete.</p><button onClick={() => navigate(`online/${game.id}`)}>Resume match</button></section>;
   if (reviewing && game) {
     const fromHistory = parts[3] === "history";
-    const player = gamePlayer(game, side);
-    const opponent = gamePlayer(game, side === "w" ? "b" : "w");
-    return <GameReview pgn={game.pgn} moveTimesMs={game.move_times_ms} timingSource="server" playerName={player.name} opponent={opponent.name} opponentElo={side === "w" ? game.black_rating : game.white_rating} opponentKind={game.is_bot ? "bot" : "human"} theme={theme} color={side} light={light} dark={dark}
-      playerNationality={player.nationality} opponentNationality={opponent.nationality} postGameAction={<PlayerReport game={game} userId={userId} />}
-      onClose={() => navigate(fromHistory ? `history/${game.is_bot ? "practice" : "human"}` : "online")}
-      closeLabel={fromHistory ? "Back to game history" : "Back to online play"}
-      onMoveSound={(move, position) => onMoveSound(move, position, side)} />;
+    const reviewSide = opponentHistoryMatch ? parts[5] === "b" ? "b" : "w" : side;
+    const player = gamePlayer(game, reviewSide);
+    const opponent = gamePlayer(game, reviewSide === "w" ? "b" : "w");
+    return <GameReview pgn={game.pgn} moveTimesMs={game.move_times_ms} timingSource="server" playerName={player.name} opponent={opponent.name}
+      opponentElo={reviewSide === "w" ? game.black_rating : game.white_rating} opponentKind={game.is_bot ? "bot" : "human"}
+      theme={theme} color={reviewSide} light={light} dark={dark} spectating={!!opponentHistoryMatch || !participant}
+      playerNationality={player.nationality} opponentNationality={opponent.nationality} playerAvatar={player.avatar} opponentAvatar={opponent.avatar}
+      postGameAction={<><PlayerReport game={game} userId={userId} />{!opponentHistoryMatch && <OpponentHistoryLink game={game} userId={userId} />}</>}
+      onClose={() => navigate(opponentHistoryMatch ? `history/opponent/${opponentHistoryMatch}` : fromHistory ? `history/${game.is_bot ? "practice" : "human"}` : "online")}
+      closeLabel={opponentHistoryMatch ? "Back to opponent history" : fromHistory ? "Back to game history" : "Back to online play"}
+      onMoveSound={(move, position) => onMoveSound(move, position, reviewSide)} />;
   }
   if (game?.result && !reviewing) return <OnlineResult game={game} userId={userId} theme={theme} light={light} dark={dark} onReview={() => navigate(`online/review/${game.id}`)} onPlayAgain={() => navigate(`online/new/${game.minutes}/${confirmedPosition.mode}`)} onChooseTime={() => navigate("online")} onHome={() => navigate("home")} />;
   return <section className={`online-play ${game && !reviewing ? "online-battle" : "game-review"}`} data-lobby-tab={lobbyTab} data-battle-tab={battleTab} aria-label={game ? "Chess match" : undefined} aria-labelledby={game ? undefined : "online-title"}>

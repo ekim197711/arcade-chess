@@ -6,20 +6,20 @@ const api='https://result-layout-check.supabase.co';
 const server=await createServer({define:{'import.meta.env.VITE_SUPABASE_DEV_URL':JSON.stringify(api),'import.meta.env.VITE_SUPABASE_DEV_PUBLISHABLE_KEY':JSON.stringify('sb_publishable_test')},server:{host:'127.0.0.1',port:0,open:false}});
 let browser;
 try{
- await server.listen();browser=await chromium.launch({channel:'msedge',headless:true});
+ await server.listen();browser=await chromium.launch({headless:true,...(process.env.BRAVE_PATH?{executablePath:process.env.BRAVE_PATH}:{channel:'msedge'})});
  const id='11111111-1111-4111-8111-111111111111',peer='22222222-2222-4222-8222-222222222222';
  const user={id,aud:'authenticated',role:'authenticated',email:'result-layout@example.invalid',app_metadata:{},user_metadata:{full_name:'Result test'},created_at:'2026-01-01T00:00:00Z'};
  for(const bot of [false,true])for(const outcome of ['win','loss'])for(const [width,height]of [[1440,900],[1024,768],[390,844],[320,640],[740,360]]){
   const page=await browser.newPage({viewport:{width,height}});page.setDefaultTimeout(12000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));let socialReads=0;
   const chess=new Chess();chess.loadPgn(outcome==='win'?'1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7#':'1. f3 e5 2. g4 Qh4#');
-  const game={id:'result-game',white_id:id,black_id:bot?null:peer,white_name:'Result test',black_name:bot?'Practice bot':'Human opponent',white_rating:1200,black_rating:1200,is_bot:bot,minutes:5,white_ms:225000,black_ms:132000,pgn:chess.pgn(),fen:chess.fen(),turn:chess.turn(),version:chess.history().length,ply_count:chess.history().length,result:outcome==='win'?'1-0':'0-1',reason:'Checkmate',rated:!bot,white_delta:outcome==='win'?12:-12,black_delta:outcome==='win'?-12:12,draw_offer:null,created_at:new Date().toISOString(),finished_at:new Date().toISOString(),turn_started_at:new Date().toISOString(),white_seen_at:new Date().toISOString(),black_seen_at:new Date().toISOString()};
+  const game={id:'result-game',white_id:id,black_id:bot?null:peer,white_name:'Result test',black_name:bot?'Practice bot':'Human opponent',white_rating:1200,black_rating:1432,black_avatar:bot?null:'knight',is_bot:bot,minutes:5,white_ms:225000,black_ms:132000,pgn:chess.pgn(),fen:chess.fen(),turn:chess.turn(),version:chess.history().length,ply_count:chess.history().length,result:outcome==='win'?'1-0':'0-1',reason:'Checkmate',rated:!bot,white_delta:outcome==='win'?12:-12,black_delta:outcome==='win'?-12:12,draw_offer:null,created_at:new Date().toISOString(),finished_at:new Date().toISOString(),turn_started_at:new Date().toISOString(),white_seen_at:new Date().toISOString(),black_seen_at:new Date().toISOString()};
   await page.route(api+'/**',route=>{
    const url=new URL(route.request().url());let data=[];
    if(url.pathname.endsWith('/user'))data=user;
    else if(url.pathname.endsWith('/app_heartbeat'))data='user';
    else if(url.pathname.endsWith('/player_progress'))data={progress:{}};
-   else if(url.pathname.endsWith('/online_players'))data={rating:1200};
+   else if(url.pathname.endsWith('/online_players'))data={rating:1200,alias:'ResultTest',nationality:'DK'};
    else if(url.pathname.endsWith('/online_games'))data=url.searchParams.get('result')==='is.null'?null:[];
    else if(url.pathname.endsWith('/online_state'))data={game,server_now:new Date().toISOString()};
    else if(url.pathname.endsWith('/online_matchmake'))data={queued:true,server_now:new Date().toISOString(),fallback_at:new Date(Date.now()+20000).toISOString()};
@@ -42,6 +42,8 @@ try{
   }
   if(height>=640){assert(s.y+s.height<=height,`match stats fit ${width}x${height}: ${JSON.stringify(s)}`);assert(overview.y+overview.height<=height,`accuracy fits ${width}x${height}: ${JSON.stringify(overview)}`);}
   assert.equal(await stats.locator('dl > div').count(),6);
+  assert.equal(await stats.getByText('1432 Elo',{exact:true}).count(),bot?0:1);
+  assert.equal(await actions.getByRole('link',{name:'Opponent history'}).count(),bot?0:1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(bot){const b=await page.getByRole('group',{name:'Final chessboard'}).boundingBox();assert(b.y>=overview.y+overview.height,'bot final board follows stats');}
   assert.equal(socialReads,0,'closed post-match chat makes no requests');

@@ -15,10 +15,10 @@ export function usePlayerIdentity(userId?: string, refreshToken = 0) {
     const load = async () => {
       try {
         const { data, error } = await readHomeOnce(owner, "rating", () => client
-          .from("online_players").select("alias,nationality,rating").eq("user_id", owner).maybeSingle());
+          .from("online_players").select("alias,nationality,avatar,rating").eq("user_id", owner).maybeSingle());
         if (error) throw error;
         if (current) setLoaded({ userId: owner, identity: data?.alias && data.nationality
-          ? { alias: data.alias, nationality: data.nationality } : null, rating: data?.rating ?? 1200, failed: false });
+          ? { alias: data.alias, nationality: data.nationality, avatar: data.avatar } : null, rating: data?.rating ?? 1200, failed: false });
       } catch {
         if (current) setLoaded(previous => previous?.userId === owner ? { ...previous, failed: true }
           : { userId: owner, identity: null, rating: null, failed: true });

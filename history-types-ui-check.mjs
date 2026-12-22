@@ -41,7 +41,7 @@ try {
       data = route.request().postDataJSON().p_game;
       cloud = [data, ...cloud.filter(game => game.id !== data.id)];
     }
-    else if (url.pathname.endsWith('/online_players')) data = { rating: 1250 };
+    else if (url.pathname.endsWith('/online_players')) data = { rating: 1250, alias: 'HistoryPilot', nationality: 'DK' };
     else if (url.pathname.endsWith('/app_heartbeat')) data = 'player';
     else if (url.pathname.endsWith('/online_state')) data = { game: human, server_now: new Date().toISOString() };
     else if (url.pathname.endsWith('/online_games')) {
@@ -94,6 +94,8 @@ try {
   assert.ok((await finished.innerText()).includes('Victory'));
   assert.ok((await finished.innerText()).includes('You played Black'));
   assert.equal(await finished.getByRole('link', { name: 'Replay & analyze' }).getAttribute('href'), '#online/review/human-game/history');
+  assert.equal(await finished.getByRole('link', { name: 'Opponent history' }).getAttribute('href'), '#history/opponent/human-game');
+  assert.equal(await card.getByRole('link', { name: 'Opponent history' }).count(), 1, 'only the completed human match links to its opponent');
   assert.equal(await card.getByRole('button', { name: 'Resume game' }).count(), 1);
   const search = card.getByRole('searchbox');
   await search.fill('victory');

@@ -3,6 +3,7 @@ import { Chess } from "./chess";
 import { formatClock, gamePlayer, type OnlineGame } from "./onlineChess";
 import { PlayerName } from "./PlayerIdentity";
 import { PlayerReport } from "./PlayerReport";
+import { OpponentHistoryLink } from "./OpponentHistory";
 import { reviewAccuracy } from "./reviewAccuracy";
 import { useGameAnalysis } from "./useGameAnalysis";
 import { FinalPositionBoard } from "./FinalPositionBoard";
@@ -27,6 +28,7 @@ export function OnlineResult({ game, userId, onReview, onPlayAgain, onChooseTime
     <nav className="review-controls online-result-actions" aria-label="Match result actions">
       <button className="online-result-play-again" onClick={onPlayAgain}>New {game.minutes}-minute game</button><button onClick={onHome}>Back to home</button>
       <button onClick={onReview}>Review game</button><button onClick={onChooseTime}>Choose time control</button>
+      <OpponentHistoryLink game={game} userId={userId} />
       <PlayerReport game={game} userId={userId} />
     </nav>
     <header className="online-result-summary">
@@ -38,7 +40,8 @@ export function OnlineResult({ game, userId, onReview, onPlayAgain, onChooseTime
     <div className="online-result-overview">
     <section className="online-result-statistics" aria-label="Match statistics">
     <dl className="result-stats">
-      <div><dt>White</dt><dd><PlayerName {...gamePlayer(game, "w")} /></dd></div><div><dt>Black</dt><dd><PlayerName {...gamePlayer(game, "b")} /></dd></div>
+      <div><dt>White</dt><dd><PlayerName {...gamePlayer(game, "w")} /><small>{game.white_rating} Elo</small></dd></div>
+      <div><dt>Black</dt><dd><PlayerName {...gamePlayer(game, "b")} />{!game.is_bot && <small>{game.black_rating} Elo</small>}</dd></div>
       <div><dt>Moves</dt><dd>{moves.length} plies</dd></div><div><dt>Captures</dt><dd>{moves.filter(move => move.captured).length}</dd></div>
       <div><dt>White clock</dt><dd>{formatClock(game.white_ms)}</dd></div><div><dt>Black clock</dt><dd>{formatClock(game.black_ms)}</dd></div>
     </dl>

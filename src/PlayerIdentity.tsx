@@ -1,13 +1,21 @@
 import { useId, useState, type FormEvent } from "react";
-import { aliasFormatError, nationalities, nationalityName, type PlayerIdentity } from "./playerIdentityRules";
+import { aliasFormatError, nationalities, nationalityName, playerAvatars, type PlayerAvatarId, type PlayerIdentity } from "./playerIdentityRules";
 import { supabase } from "./supabase";
 import { invalidateHomeData } from "./homeDataCache";
 import "flag-icons/css/flag-icons.min.css";
 import "./playerIdentity.css";
 
-export function PlayerName({ name, nationality }: { name: string; nationality?: string | null }) {
+export function PlayerAvatar({ name, avatar, className = "" }: { name: string; avatar?: PlayerAvatarId | null; className?: string }) {
+  return <span className={`player-avatar ${className}`} aria-hidden="true">
+    {avatar && playerAvatars.includes(avatar)
+      ? <img className="player-avatar-image" src={`/pieces/classic-2d/256/white-${avatar}.png`} alt="" draggable={false} />
+      : name.charAt(0).toUpperCase()}
+  </span>;
+}
+
+export function PlayerName({ name, nationality, avatar }: { name: string; nationality?: string | null; avatar?: PlayerAvatarId | null }) {
   const country = nationalityName(nationality);
-  return <span className="public-player-name">{country && <span className={`fi fi-${nationality!.toLowerCase()}`}
+  return <span className="public-player-name">{avatar && <PlayerAvatar name={name} avatar={avatar} />}{country && <span className={`fi fi-${nationality!.toLowerCase()}`}
     role="img" aria-label={country} title={country} />}{name}</span>;
 }
 
@@ -38,6 +46,8 @@ export function PlayerIdentityForm({ userId, initial, onSave, onCancel }: {
 }) {
   const [alias, setAlias] = useState(initial.alias);
   const [nationality, setNationality] = useState(initial.nationality);
+  const [avatar, setAvatar] = useState(initial.avatar ?? null);
+  const avatarGroup = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,7 +59,7 @@ export function PlayerIdentityForm({ userId, initial, onSave, onCancel }: {
     setBusy(true);
     setError("");
     try {
-      const { data, error } = await supabase.rpc("save_player_identity", { p_alias: alias.trim(), p_nationality: nationality });
+      const { data, error } = await supabase.rpc("save_player_profile", { p_alias: alias.trim(), p_nationality: nationality, p_avatar: avatar });
       if (error || !data) {
         setError(error?.code === "23505" ? "That alias is already taken." : error?.code === "22023" ? error.message
           : "Your public profile could not be saved. Please try again.");
@@ -63,9 +73,19 @@ export function PlayerIdentityForm({ userId, initial, onSave, onCancel }: {
   }
 
   return <form className="email-auth player-identity-form" onSubmit={event => void save(event)}>
-    <p>Other players see your alias and nationality flag.</p>
+    <p>Other players see your alias, flag and avatar.</p>
     <fieldset disabled={busy}>
       <IdentityFields alias={alias} nationality={nationality} onAlias={setAlias} onNationality={setNationality} />
+      <div className="avatar-picker" role="group" aria-labelledby={avatarGroup}>
+        <span id={avatarGroup}>Avatar</span>
+        <div className="avatar-options">
+          {([null, ...playerAvatars]).map(option => <label className="avatar-option" key={option ?? "initial"}>
+            <input type="radio" name={avatarGroup} checked={avatar === option} onChange={() => setAvatar(option)}
+              aria-label={option ? option[0].toUpperCase() + option.slice(1) : "Use my initial"} />
+            <PlayerAvatar name={alias.trim() || "Player"} avatar={option} />
+          </label>)}
+        </div>
+      </div>
       <button type="submit" className="social-button">{busy ? "Saving…" : "Save public profile"}</button>
       {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
     </fieldset>

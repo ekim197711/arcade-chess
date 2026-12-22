@@ -235,3 +235,5 @@ The home page scrolls naturally and presents Standard and Freestyle human-game c
 ## Public player profiles
 
 Apply `supabase/player-identity.sql` after the account deletion, social, roles, transport and Freestyle migrations in each environment before deploying the frontend. Reapply the player identity migration after replacing those multiplayer, social or administration functions. It updates shared match labels and PGN metadata from legacy sign-in names and requires a validated public alias and nationality for human matchmaking. Deploy the multiplayer Edge Function from the same release. Run `node player-identity-check.mjs` to verify the migration, alias validation, matchmaking and private reports.
+
+Apply `supabase/opponent-history.sql` after `supabase/player-identity.sql` before deploying the avatar and opponent history UI. Profile avatars use a fixed set of chess pieces or the player's initial. Each participant can open the other player's completed human games from their result, review or personal history. The database checks the shared match before returning a page of game summaries. Fair-play reports use the existing administrator-only review queue.

@@ -1,10 +1,12 @@
 import { Chess, type Move } from "./chess";
+import type { PlayerAvatarId } from "./playerIdentityRules";
 
 export const ONLINE_TIME_CONTROLS = [3, 5, 10, 15] as const;
 export type OnlineGame = {
   id: string; white_id: string | null; black_id: string | null;
   white_name: string; black_name: string; white_rating: number; black_rating: number;
   white_nationality?: string | null; black_nationality?: string | null;
+  white_avatar?: PlayerAvatarId | null; black_avatar?: PlayerAvatarId | null;
   is_bot: boolean; minutes: number; mode?: "standard" | "freestyle"; pgn: string; fen: string; turn: "w" | "b";
   white_ms: number; black_ms: number; turn_started_at: string; created_at: string;
   finished_at: string | null; result: "1-0" | "0-1" | "1/2-1/2" | null;
@@ -23,9 +25,14 @@ export function reconnectDeadline(game: Pick<OnlineGame, "result" | "is_bot" | "
   return Number.isFinite(stamp) ? stamp + 20_000 : null;
 }
 export type OnlineProfile = { user_id: string; display_name: string; rating: number; peak_rating: number; rated_games: number };
-export function gamePlayer(game: Pick<OnlineGame, "white_name" | "black_name" | "white_nationality" | "black_nationality">, side: "w" | "b") {
-  return side === "w" ? { name: game.white_name, nationality: game.white_nationality }
-    : { name: game.black_name, nationality: game.black_nationality };
+export function gamePlayer(game: Pick<OnlineGame, "white_name" | "black_name" | "white_nationality" | "black_nationality" | "white_avatar" | "black_avatar">, side: "w" | "b") {
+  return side === "w" ? { name: game.white_name, nationality: game.white_nationality, avatar: game.white_avatar }
+    : { name: game.black_name, nationality: game.black_nationality, avatar: game.black_avatar };
+}
+export type MatchParticipants = Pick<OnlineGame, "id" | "white_id" | "black_id" | "is_bot" | "result">;
+export function completedHumanOpponent(game: MatchParticipants, userId?: string) {
+  if (!userId || game.is_bot || !game.result || !game.white_id || !game.black_id) return null;
+  return game.white_id === userId ? "b" : game.black_id === userId ? "w" : null;
 }
 export function clockRemaining(game: OnlineGame, side: "w" | "b", serverNow: number) {
   const saved = side === "w" ? game.white_ms : game.black_ms;

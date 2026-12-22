@@ -1,5 +1,23 @@
 .public-player-name { display: inline-flex; align-items: baseline; gap: .38em; max-width: 100%; overflow-wrap: anywhere; }
 .public-player-name .fi { flex: none; align-self: center; border-radius: 2px; }
+.player-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 1.6em; height: 1.6em;
+  overflow: hidden; border-radius: 50%; background: var(--surface-info); color: var(--accent-info);
+  line-height: 1; vertical-align: middle;
+}
+.public-player-name .player-avatar { align-self: center; }
+.player-avatar .player-avatar-image { width: 90%; height: 90%; object-fit: contain; }
+.arena-avatar .player-avatar { width: 100%; height: 100%; }
+.avatar-picker { display: grid; gap: 5px; }
+.avatar-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.player-identity-form .avatar-option { position: relative; display: grid; place-items: center; width: 33px; height: 33px; }
+.player-identity-form .avatar-option input {
+  position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer;
+}
+.avatar-option .player-avatar { width: 100%; height: 100%; border: 1px solid var(--border-control); }
+.avatar-option input:checked + .player-avatar { border-color: var(--accent-info); box-shadow: inset 0 0 0 1px var(--accent-info); }
+.avatar-option input:focus-visible + .player-avatar { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.profile-title .player-avatar { font-size: 1.25rem; }
 .player-identity-form select, .email-auth select {
   min-height: 38px; width: 100%; padding: 6px 9px;
   border: 1px solid var(--border-control); border-radius: 4px;
