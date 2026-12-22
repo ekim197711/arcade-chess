@@ -10,6 +10,7 @@ await writeFile('.tmp/analytics-empty.html','Storage sync test');
 await writeFile('.tmp/analytics-fixture.tsx',`import React from 'react'; import {createRoot} from 'react-dom/client'; import {CookieNotice} from '../src/CookieNotice'; import {startAnalytics,analyticsPage} from '../src/analytics'; startAnalytics(); startAnalytics(); (window as any).analyticsPage=analyticsPage; createRoot(document.getElementById('root')!).render(<React.StrictMode><CookieNotice/></React.StrictMode>);`);
 const measurementId='G-TEST123456';
 const consentKey='arcade-gambit-analytics-consent-v1';
+const playName='Let’s play';
 const create=dev=>createServer({define:{'import.meta.env.VITE_GA_DEV_MEASUREMENT_ID':JSON.stringify(dev),'import.meta.env.VITE_GA_MEASUREMENT_ID':JSON.stringify('G-PROD123456')},server:{host:'127.0.0.1',port:0,open:false}});
 const server=await create(measurementId); let browser,disabledServer;
 try {
@@ -30,9 +31,9 @@ try {
   const url=server.resolvedUrls.local[0]+'.tmp/analytics-fixture.html';
   const pages=()=>page.evaluate(()=>Array.from(window.dataLayer??[]).map(x=>Array.from(x)).filter(x=>x[0]==='event'&&x[1]==='page_view'));
   await page.goto(url);
-  await page.getByRole('button',{name:'Necessary only',exact:true}).waitFor();
+  await page.getByRole('button',{name:playName,exact:true}).waitFor();
   assert.equal(tagLoads,0,'old notice acknowledgement is never Analytics consent');
-  await page.getByRole('button',{name:'Necessary only',exact:true}).click();
+  await page.getByRole('button',{name:playName,exact:true}).click();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),consentKey),'denied');
   await page.reload();
   assert.equal(await page.locator('#cookie-notice').count(),0); assert.equal(tagLoads,0);
@@ -57,7 +58,7 @@ try {
   for(const sensitive of ['private-game-id','private@example.com','private-token','private-refresh','another-private-id'])assert(!serialized.includes(sensitive));
   await page.evaluate(()=>{document.cookie='_ga=test; path=/';document.cookie='_ga_TEST123456=test; path=/';document.cookie='keep_game=yes; path=/';});
   await page.getByRole('button',{name:'Cookies & storage'}).click();
-  await page.getByRole('button',{name:'Necessary only',exact:true}).click();
+  await page.getByRole('button',{name:playName,exact:true}).click();
   assert.equal(await page.evaluate(id=>window['ga-disable-'+id],measurementId),true);
   const cookies=await context.cookies();assert(!cookies.some(x=>x.name.startsWith('_ga')));assert(cookies.some(x=>x.name==='keep_game'));
   assert.equal(await page.evaluate(()=>localStorage.getItem('test-game-save')),'preserve');
@@ -86,16 +87,37 @@ try {
   await arcade.goto(server.resolvedUrls.local[0]);
   await arcade.getByRole('button',{name:'Cookies & storage'}).click();
   const notice=arcade.locator('#cookie-notice');
-  for(const [width,height] of [[844,390],[390,320],[320,640]]){
+  for(const [width,height] of [[1440,900],[1024,600],[844,390],[390,320],[320,240],[320,640]]){
     await arcade.setViewportSize({width,height});
+    await notice.locator('#cookie-notice-details').evaluate(element => { element.scrollTop = element.scrollHeight; });
     const box=await notice.boundingBox();
     assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height, `notice fits ${width}×${height}`);
     assert.equal(await notice.evaluate(el=>getComputedStyle(el).opacity),'1','notice is visible immediately');
     const heading=await notice.getByRole('heading').boundingBox();
     assert(heading&&heading.y>=box.y&&heading.y+heading.height<=box.y+box.height,'heading is visible on reopening');
+    for (const id of ['#cookie-notice-summary', '#cookie-analytics-choice']) {
+      const readable = await notice.locator(id).evaluate(paragraph => {
+        const range = document.createRange();
+        range.selectNodeContents(paragraph);
+        const lines = Array.from(range.getClientRects());
+        return lines.length > 0 && lines.every(line => {
+          const target = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+          return target === paragraph || paragraph.contains(target);
+        });
+      });
+      assert(readable, `${id} is visible after scrolling details at ${width}×${height}`);
+    }
+    for (const name of [playName, 'Allow analytics']) {
+      const control = notice.getByRole('button', { name, exact: true });
+      const clickable = await control.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      });
+      assert(clickable, `${name} is reachable without scrolling at ${width}×${height}`);
+    }
   }
   await arcade.setViewportSize({width:844,height:390});
-  await notice.getByRole('button',{name:'Necessary only',exact:true}).click();
+  await notice.getByRole('button',{name:playName,exact:true}).click();
   assert.equal(await notice.count(),0);
   await arcade.close();
 
@@ -122,6 +144,8 @@ try {
   await disabled.goto(disabledServer.resolvedUrls.local[0]+'.tmp/analytics-fixture.html');
   await disabled.getByRole('button',{name:'Cookies & storage'}).click();
   assert.equal(await disabled.getByRole('button',{name:'Allow analytics',exact:true}).count(),0);
+  await disabled.getByRole('button',{name:playName,exact:true}).click();
+  await disabled.locator('#cookie-notice').waitFor({state:'hidden'});
   assert.equal(accidentalLoads,0,'localhost never uses production Analytics ID');
   const privatePage=await context.newPage();const privateErrors=[];
   privatePage.on('pageerror',error=>privateErrors.push(error.message));
@@ -131,10 +155,41 @@ try {
     Object.defineProperty(document,'cookie',{get(){throw new DOMException('Cookies blocked','SecurityError');},set(){throw new DOMException('Cookies blocked','SecurityError');}});
   });
   await privatePage.goto(url);
-  await privatePage.getByRole('button',{name:'Necessary only',exact:true}).click();
+  await privatePage.getByRole('button',{name:playName,exact:true}).click();
+  await privatePage.locator('#cookie-notice').waitFor({state:'hidden'});
   await privatePage.getByRole('button',{name:'Cookies & storage'}).click();
   await privatePage.getByRole('button',{name:'Allow analytics',exact:true}).click();
+  await privatePage.locator('#cookie-notice').waitFor({state:'hidden'});
   assert.deepEqual(privateErrors,[],'blocked browser storage never breaks the app');
+
+  for (const saved of ['corrupt-consent', 'granted']) {
+    const recovery = await browser.newContext();
+    try {
+      const home = await recovery.newPage();
+      const recoveryErrors = [];
+      home.on('pageerror', error => recoveryErrors.push(error.message));
+      await home.route('https://www.googletagmanager.com/**', () => { throw new Error('An invalid analytics state must never load the tag'); });
+      await home.addInitScript(({ key, saved }) => {
+        if (localStorage.getItem(key) === null) localStorage.setItem(key, saved);
+        Object.defineProperty(window, 'dataLayer', { value: Object.freeze([]) });
+      }, { key: consentKey, saved });
+      await home.goto(server.resolvedUrls.local[0]);
+      await home.getByRole('button', { name: 'Your games', exact: true }).first().waitFor();
+      const popup = home.locator('#cookie-notice');
+      await popup.getByRole('button', { name: playName, exact: true }).waitFor();
+      if (saved === 'corrupt-consent') {
+        await popup.getByRole('button', { name: playName, exact: true }).focus();
+        await home.keyboard.press('Escape');
+      } else {
+        await popup.getByRole('button', { name: playName, exact: true }).click();
+      }
+      await popup.waitFor({ state: 'hidden' });
+      assert.equal(await home.evaluate(key => localStorage.getItem(key), consentKey), 'denied');
+      await home.reload();
+      assert.equal(await popup.count(), 0);
+      assert.deepEqual(recoveryErrors, []);
+    } finally { await recovery.close(); }
+  }
   console.log('PASS Analytics: no tag before consent/after decline, saved choices, withdrawal/cookie cleanup, regrant, cross-tab updates, sanitized SPA views, token/ID exclusion, deduplication, local/prod isolation and responsive consent UI.');
 }finally{
   await browser?.close();await server.close();await disabledServer?.close();

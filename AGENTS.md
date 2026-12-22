@@ -12,8 +12,15 @@
 
 - Require a player-chosen public username alias and nationality during email signup and after first social sign-in. Returning accounts without a public profile must complete setup before joining human matchmaking.
 - Validate aliases on the server, including case-insensitive uniqueness, allowed characters and length, profanity and common obfuscations, reserved names, and obvious matches to the account's private identity. Apply the same rules when players edit their aliases from their profile.
-- Identify other players using their alias and chosen nationality flag. Keep sign-in email, provider names and profile pictures private. Never use them as public fallbacks or include them in multiplayer payloads, PGN metadata, administration lists, or analytics. Remove obsolete identity fields from shared records when migrating or deleting accounts.
-- Offer private reporting after a completed human match. Accept one report per participant per match, restrict review to administrators, and require human judgment for moderation decisions.
+- Assign each registered player a unique numeric gamer tag on the server from a sequence starting at 1000. Assign tags to existing accounts as well. Display the tag next to the alias during human matches, for example `RookPilot #1000`, alongside the chosen nationality flag. Show the tag as read-only in Profile. Preserve it when the alias or email changes and never reassign a deleted account's tag.
+- Store a verified email address privately for every registered account, including accounts created through social sign-in. Let players edit their email in Profile. Verify the new address before replacing the old address or using it for friend discovery. Keep email, provider names and profile pictures private. Never use them as public fallbacks or include them in multiplayer payloads, PGN metadata, administration lists, or analytics. Remove obsolete identity fields from shared records when migrating or deleting accounts.
+- Offer private reporting after a completed human match. Resolve the reported player's gamer tag from the match on the server and show it with the report so administrators can identify the player after an alias change. Accept one report per participant per match, restrict review to administrators, and require human judgment for moderation decisions.
+
+# Friends and invitations
+
+- Let signed-in players send friend requests by gamer tag, alias, or email. Match tags exactly and resolve aliases case-insensitively. Resolve email addresses privately on the server and use the same confirmation message whether the address belongs to an account or receives an invitation.
+- Send an in-app friend request for a registered player. When the email address belongs to someone who has yet to register, send a sign-up invitation that lets them accept the sender's friend request after they verify that address. Apply rate limits to invitations and prevent duplicate pending requests.
+- Require the recipient to accept before creating the friendship. Let players add and remove friends, challenge friends to a match that the recipient can accept or decline, and chat privately with accepted friends. Enforce friendship, challenge and chat permissions on the server. Removing a friend closes their private friend conversation and preserves match chat under its existing participant rules.
 
 # Browser preference
 

@@ -717,8 +717,6 @@ html, body, #root { width: 100%; height: 100%; min-width: 280px; overflow: hidde
 :is(.promotion-menu, .cookie-notice) button:hover:not(:disabled) { filter: brightness(1.15); border-color: #77e7ed; box-shadow: inset 0 1px #ffffff30, 0 0 15px #77e7ed30, 0 3px #040a12; transform: translateY(-1px); }
 :is(.promotion-menu, .cookie-notice) button:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 6px #0007; }
 .cookie-notice { border-radius: 3px; }
-.cookie-notice .paged-items-content { gap: 10px; }
-.cookie-notice .history-pagination button { padding: 5px 8px; background: #172638; color: #e9f4ff; border: 1px solid #3b5369; }
 @media (max-width: 760px) {
   .app-shell[data-screen] .personal-review { gap: 8px; }
   .app-shell[data-screen] .personal-review > header { gap: 8px; }
@@ -737,7 +735,6 @@ html, body, #root { width: 100%; height: 100%; min-width: 280px; overflow: hidde
   .app-shell[data-screen] .personal-review .review-details { padding: 6px; }
   .app-shell[data-screen] .personal-review .review-suggestion { margin: 0; }
   .app-shell[data-screen] .personal-review .review-move-actions button { font-size: 9px; padding: 6px; }
-  .cookie-notice { padding: 16px; }
   .cookie-notice h2 { font-size: 18px; }
   .cookie-notice p { font-size: 11px; line-height: 1.5; }
   .cookie-notice-details p { font-size: 11px; }

@@ -93,21 +93,25 @@ function applyConsent() {
     trackPage();
   }
 }
+function runAnalytics(operation: () => void) {
+  try { operation(); }
+  catch { /* Analytics cannot prevent the app from opening or applying a consent choice. */ }
+}
 export function setAnalyticsConsent(granted: boolean) {
   consent = granted ? "granted" : "denied";
   try { localStorage.setItem(ANALYTICS_CONSENT_KEY, consent); } catch { /* Honor the choice for this visit. */ }
-  applyConsent();
+  runAnalytics(applyConsent);
   window.dispatchEvent(new Event(ANALYTICS_CONSENT_EVENT));
 }
 export function startAnalytics() {
   if (started || !measurementId) return;
   started = true;
-  applyConsent();
-  window.addEventListener("hashchange", trackPage);
+  runAnalytics(applyConsent);
+  window.addEventListener("hashchange", () => runAnalytics(trackPage));
   window.addEventListener("storage", event => {
     if (event.key !== ANALYTICS_CONSENT_KEY && event.key !== null) return;
     consent = readConsent();
-    applyConsent();
+    runAnalytics(applyConsent);
     window.dispatchEvent(new Event(ANALYTICS_CONSENT_EVENT));
   });
 }
